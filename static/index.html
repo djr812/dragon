@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dragon Hub</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#111827" />
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #111827; color: #f9fafb; }
+    header { background: #1f2937; padding: 1rem; display: flex; justify-content: space-between; align-items: center; }
+    nav button { background: #374151; color: #fff; border: 0; padding: 0.5rem 0.9rem; border-radius: 6px; margin-left: 0.4rem; cursor: pointer; }
+    nav button.active { background: #2563eb; }
+    main { max-width: 760px; margin: 1rem auto; padding: 0 1rem 3rem; }
+    .card { background: #1f2937; border-radius: 10px; padding: 1rem; margin-bottom: 1rem; }
+    .row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+    input, select, button { padding: 0.55rem 0.75rem; border-radius: 6px; border: 1px solid #4b5563; background: #111827; color: #f9fafb; }
+    button.primary { background: #2563eb; border-color: #2563eb; cursor: pointer; }
+    button.danger { background: #b91c1c; border-color: #b91c1c; cursor: pointer; }
+    button.small { padding: 0.3rem 0.6rem; font-size: 0.8rem; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li.item { display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 0.4rem; border-bottom: 1px solid #374151; }
+    li.clickable { cursor: pointer; }
+    li.checked span.name { text-decoration: line-through; color: #9ca3af; }
+    .badge { font-size: 0.75rem; background: #374151; padding: 0.2rem 0.5rem; border-radius: 999px; margin-left: 0.5rem; }
+    .bar-bg { background: #374151; height: 10px; border-radius: 999px; overflow: hidden; margin: 0.4rem 0; }
+    .bar-fill { background: #10b981; height: 100%; }
+    a.pdf-link { color: #93c5fd; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Dragon Hub</strong>
+    <nav>
+      <button id="tab-groceries" class="active" onclick="showTab('groceries')">Groceries</button>
+      <button id="tab-chores" onclick="showTab('chores')">Chores &amp; Targets</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="view-groceries">
+      <div class="card">
+        <h3>Add Grocery Item</h3>
+        <div class="row">
+          <input id="g-name" placeholder="Item (e.g. Limes, Milk)" style="flex:2" />
+          <input id="g-qty" placeholder="Qty" value="1" style="width:70px" />
+          <select id="g-cat">
+            <option>Produce</option>
+            <option>Dairy &amp; Chilled</option>
+            <option>Meat &amp; Poultry</option>
+            <option>Pantry</option>
+            <option>Household</option>
+          </select>
+          <button class="primary" onclick="addGrocery()">Add</button>
+        </div>
+        <div class="row">
+          <button class="danger" onclick="clearChecked()">Clear Checked Items</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Shopping List</h3>
+        <ul id="grocery-list"></ul>
+      </div>
+    </section>
+
+    <section id="view-chores" style="display:none">
+      <div class="card">
+        <h3>Log Completed Chore</h3>
+        <div class="row">
+          <select id="c-user"></select>
+          <select id="c-chore" style="flex:1"></select>
+          <button class="primary" onclick="logChore()">Log Completion</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Target Progress &amp; Reports (Last 7 Days)</h3>
+        <div id="chore-summaries"></div>
+      </div>
+
+      <div class="card">
+        <h3>Manage Chores</h3>
+        <div class="row">
+          <input id="new-chore-title" placeholder="Chore name (e.g. Mow lawn)" style="flex:2" />
+          <input id="new-chore-points" type="number" value="15" min="1" style="width:80px" />
+          <select id="new-chore-freq">
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="as-needed">As needed</option>
+          </select>
+          <button class="primary" onclick="createChore()">Add Chore</button>
+        </div>
+        <ul id="manage-chore-list"></ul>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function showTab(tab) {
+      document.getElementById("view-groceries").style.display = tab === "groceries" ? "block" : "none";
+      document.getElementById("view-chores").style.display = tab === "chores" ? "block" : "none";
+      document.getElementById("tab-groceries").classList.toggle("active", tab === "groceries");
+      document.getElementById("tab-chores").classList.toggle("active", tab === "chores");
+      if (tab === "groceries") loadGroceries();
+      if (tab === "chores") loadChores();
+    }
+
+    async function loadGroceries() {
+      const res = await fetch("/api/groceries");
+      const items = await res.json();
+      const ul = document.getElementById("grocery-list");
+      ul.innerHTML = "";
+      for (const item of items) {
+        const li = document.createElement("li");
+        li.className = "item clickable" + (item.is_checked ? " checked" : "");
+        li.onclick = () => toggleGrocery(item.id);
+        li.innerHTML = `
+          <div>
+            <span class="name"><strong>${item.quantity}x</strong> ${item.item_name}</span>
+            <span class="badge">${item.category}</span>
+          </div>
+          <span>${item.is_checked ? "✓" : "○"}</span>
+        `;
+        ul.appendChild(li);
+      }
+    }
+
+    async function addGrocery() {
+      const nameEl = document.getElementById("g-name");
+      const qtyEl = document.getElementById("g-qty");
+      const catEl = document.getElementById("g-cat");
+      if (!nameEl.value.trim()) return;
+      await fetch("/api/groceries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          item_name: nameEl.value.trim(),
+          quantity: qtyEl.value.trim() || "1",
+          category: catEl.value
+        })
+      });
+      nameEl.value = "";
+      qtyEl.value = "1";
+      loadGroceries();
+    }
+
+    async function toggleGrocery(id) {
+      await fetch(`/api/groceries/${id}/toggle`, { method: "PATCH" });
+      loadGroceries();
+    }
+
+    async function clearChecked() {
+      await fetch("/api/groceries/checked", { method: "DELETE" });
+      loadGroceries();
+    }
+
+    async function loadChores() {
+      const res = await fetch("/api/chores/overview?days=7");
+      const data = await res.json();
+
+      const userSel = document.getElementById("c-user");
+      const choreSel = document.getElementById("c-chore");
+      userSel.innerHTML = data.users.map(u => `<option value="${u.id}">${u.name}</option>`).join("");
+      choreSel.innerHTML = data.chores.map(c => `<option value="${c.id}">${c.title} (+${c.points} pts)</option>`).join("");
+
+      const box = document.getElementById("chore-summaries");
+      box.innerHTML = data.users.map(u => {
+        const width = Math.min(100, Math.max(0, u.target_pct));
+        return `
+          <div style="margin-bottom:1rem">
+            <div style="display:flex;justify-content:space-between">
+              <strong>${u.name}</strong>
+              <span>${u.total_points} / ${u.weekly_target_points} pts (${u.target_pct}%)</span>
+            </div>
+            <div class="bar-bg"><div class="bar-fill" style="width:${width}%"></div></div>
+            <div style="display:flex;justify-content:space-between;font-size:0.85rem">
+              <span>Completed: ${u.completed_count} chores | ${u.target_met ? "Target Met" : "In Progress"}</span>
+              <a class="pdf-link" href="/api/reports/users/${u.id}/pdf?days=7" target="_blank">Download PDF Report</a>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const manageList = document.getElementById("manage-chore-list");
+      manageList.innerHTML = data.chores.map(c => `
+        <li class="item">
+          <div>
+            <span>${c.title}</span>
+            <span class="badge">${c.points} pts</span>
+            <span class="badge">${c.frequency}</span>
+          </div>
+          <button class="danger small" onclick="deleteChore(${c.id})">Delete</button>
+        </li>
+      `).join("");
+    }
+
+    async function logChore() {
+      const userId = Number(document.getElementById("c-user").value);
+      const choreId = Number(document.getElementById("c-chore").value);
+      if (!choreId) return;
+      await fetch("/api/chores/log", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: userId, chore_id: choreId })
+      });
+      loadChores();
+    }
+
+    async function createChore() {
+      const titleEl = document.getElementById("new-chore-title");
+      const ptsEl = document.getElementById("new-chore-points");
+      const freqEl = document.getElementById("new-chore-freq");
+      if (!titleEl.value.trim()) return;
+      await fetch("/api/chores", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: titleEl.value.trim(),
+          points: Number(ptsEl.value) || 10,
+          frequency: freqEl.value
+        })
+      });
+      titleEl.value = "";
+      ptsEl.value = "15";
+      loadChores();
+    }
+
+    async function deleteChore(id) {
+      await fetch(`/api/chores/${id}`, { method: "DELETE" });
+      loadChores();
+    }
+
+    loadGroceries();
+  </script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "name": "Dragon Hub",
+  "short_name": "Dragon Hub",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#111827",
+  "theme_color": "#111827"
+}
