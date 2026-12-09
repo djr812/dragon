@@ -1,11 +1,15 @@
+import os
+import secrets
 from datetime import datetime, timedelta
 from io import BytesIO
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException, Response
-from fastapi.responses import FileResponse
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from pydantic import BaseModel
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
@@ -15,11 +19,49 @@ import database
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 
+load_dotenv(BASE_DIR / ".env")
+
+APP_PASSWORD = os.getenv("DRAGON_PASSWORD", "")
+SECRET_KEY = os.getenv("DRAGON_SECRET_KEY", "")
+if not APP_PASSWORD or not SECRET_KEY:
+    raise RuntimeError("DRAGON_PASSWORD and DRAGON_SECRET_KEY must be set in .env")
+
+SESSION_COOKIE = "dragon_session"
+SESSION_MAX_AGE = 60 * 60 * 24 * 30  # 30 days
+PUBLIC_PATHS = {"/login", "/api/login", "/api/logout", "/manifest.json"}
+serializer = URLSafeTimedSerializer(SECRET_KEY)
+
 app = FastAPI(title="Dragon Hub")
 database.init_db()
 database.seed_defaults()
 
+
+def is_authenticated(request: Request) -> bool:
+    token = request.cookies.get(SESSION_COOKIE)
+    if not token:
+        return False
+    try:
+        data = serializer.loads(token, max_age=SESSION_MAX_AGE)
+        return data.get("auth") is True
+    except (BadSignature, SignatureExpired):
+        return False
+
+
+@app.middleware("http")
+async def require_login_middleware(request: Request, call_next):
+    path = request.url.path
+    if path in PUBLIC_PATHS or is_authenticated(request):
+        return await call_next(request)
+    if path.startswith("/api/"):
+        return JSONResponse(status_code=401, content={"detail": "Not authenticated"})
+    return RedirectResponse(url="/login", status_code=303)
+
+
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+class LoginRequest(BaseModel):
+    password: str
 
 
 class GroceryCreate(BaseModel):
@@ -38,6 +80,41 @@ class ChoreLogCreate(BaseModel):
     chore_id: int
     user_id: int
     points_earned: Optional[int] = None
+
+
+# --- AUTH ROUTES ---
+@app.get("/login")
+def serve_login(request: Request):
+    if is_authenticated(request):
+        return RedirectResponse(url="/", status_code=303)
+    return FileResponse(STATIC_DIR / "login.html")
+
+
+@app.post("/api/login")
+def api_login(payload: LoginRequest, request: Request, response: Response):
+    if not secrets.compare_digest(payload.password, APP_PASSWORD):
+        raise HTTPException(status_code=401, detail="Invalid password")
+
+    token = serializer.dumps({"auth": True})
+    is_https = (
+        request.url.scheme == "https"
+        or request.headers.get("x-forwarded-proto") == "https"
+    )
+    response.set_cookie(
+        key=SESSION_COOKIE,
+        value=token,
+        max_age=SESSION_MAX_AGE,
+        httponly=True,
+        samesite="lax",
+        secure=is_https,
+    )
+    return {"status": "ok"}
+
+
+@app.post("/api/logout")
+def api_logout(response: Response):
+    response.delete_cookie(key=SESSION_COOKIE)
+    return {"status": "logged_out"}
 
 
 @app.get("/")

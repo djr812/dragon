@@ -34,6 +34,7 @@
     <nav>
       <button id="tab-groceries" class="active" onclick="showTab('groceries')">Groceries</button>
       <button id="tab-chores" onclick="showTab('chores')">Chores &amp; Targets</button>
+      <button onclick="logout()" style="background:#7f1d1d">Logout</button>
     </nav>
   </header>
 
@@ -104,6 +105,11 @@
       document.getElementById("tab-chores").classList.toggle("active", tab === "chores");
       if (tab === "groceries") loadGroceries();
       if (tab === "chores") loadChores();
+    }
+
+    async function logout() {
+      await fetch("/api/logout", { method: "POST" });
+      window.location.href = "/login";
     }
 
     async function loadGroceries() {
