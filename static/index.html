@@ -17,6 +17,7 @@
     .card { background: #1f2937; border-radius: 10px; padding: 1rem; margin-bottom: 1rem; }
     .card-header { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
     .card-header h3 { margin: 0; display: flex; align-items: center; gap: 0.5rem; }
+    .header-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
     .card > h3 { margin-top: 0; margin-bottom: 0.75rem; display: flex; justify-content: space-between; align-items: center; }
     .count-pill { font-size: 0.8rem; background: #374151; color: #d1d5db; padding: 0.15rem 0.55rem; border-radius: 999px; font-weight: 500; }
     .row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.65rem; }
@@ -26,12 +27,17 @@
     button.danger { background: #b91c1c; border-color: #b91c1c; cursor: pointer; }
     button.small { padding: 0.32rem 0.6rem; font-size: 0.82rem; }
     button.icon-btn { background: transparent; border: 1px solid #374151; padding: 0.25rem 0.5rem; font-size: 0.85rem; cursor: pointer; border-radius: 6px; }
+    button.aisle-btn { background: #111827; border: 1px dashed #4b5563; color: #9ca3af; padding: 0.2rem 0.48rem; font-size: 0.75rem; cursor: pointer; border-radius: 999px; }
+    button.aisle-btn.set { border-style: solid; border-color: #065f46; background: #064e3b; color: #a7f3d0; }
     .chip-bar { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.65rem; }
     .chip { background: #111827; color: #d1d5db; border: 1px solid #4b5563; border-radius: 999px; padding: 0.3rem 0.7rem; font-size: 0.82rem; cursor: pointer; }
     .chip.active { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 600; }
+    .aisle-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.45rem; margin-bottom: 0.85rem; }
+    .aisle-grid button { padding: 0.55rem 0.25rem; font-size: 0.9rem; cursor: pointer; }
     .include-any { display: flex; align-items: center; gap: 0.45rem; font-size: 0.85rem; color: #d1d5db; margin-bottom: 0.75rem; cursor: pointer; }
     .include-any input { width: auto; margin: 0; }
     .aisle-header { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: #93c5fd; margin: 1rem 0 0.3rem; padding-bottom: 0.25rem; border-bottom: 1px solid #374151; display: flex; justify-content: space-between; }
+    .aisle-header.numbered { color: #6ee7b7; }
     .aisle-header:first-child { margin-top: 0; }
     ul { list-style: none; padding: 0; margin: 0; }
     li.item { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.65rem 0.35rem; border-bottom: 1px solid #2d3748; }
@@ -83,10 +89,11 @@
         <h3>Add Grocery Item</h3>
         <div class="row">
           <input id="g-name" placeholder="Item (e.g. Limes, Milk)" style="flex:2;min-width:160px" onkeydown="if(event.key==='Enter') addGrocery()" />
-          <input id="g-qty" placeholder="Qty" value="1" style="width:72px" />
+          <input id="g-qty" placeholder="Qty" value="1" style="width:70px" />
+          <input id="g-aisle" placeholder="Aisle" style="width:92px" onkeydown="if(event.key==='Enter') addGrocery()" />
         </div>
         <div class="row" style="margin-bottom:0">
-          <select id="g-cat" style="flex:2;min-width:160px"></select>
+          <select id="g-cat" style="flex:2;min-width:150px"></select>
           <select id="g-store" style="flex:1;min-width:115px"></select>
           <button class="primary" onclick="addGrocery()">Add</button>
         </div>
@@ -95,7 +102,10 @@
       <div class="card">
         <div class="card-header">
           <h3>To Buy <span id="active-count" class="count-pill">0</span></h3>
-          <button class="secondary small" onclick="openTodayModal()">Today's Shop (<span id="today-count">0</span>)</button>
+          <div class="header-actions">
+            <button id="group-mode-btn" class="secondary small" onclick="toggleGroupMode()">Sort: Aisle</button>
+            <button class="secondary small" onclick="openTodayModal()">Today's Shop (<span id="today-count">0</span>)</button>
+          </div>
         </div>
         <div id="store-chips" class="chip-bar"></div>
         <label id="include-any-wrap" class="include-any" style="display:none">
@@ -149,6 +159,23 @@
     </section>
   </main>
 
+  <!-- Quick Aisle Picker Modal -->
+  <div id="aisle-modal" class="modal-backdrop" onclick="if(event.target===this) closeAisleModal()">
+    <div class="modal">
+      <h3 id="aisle-modal-title">Set Aisle</h3>
+      <input type="hidden" id="aisle-item-id" />
+      <div id="aisle-quick-grid" class="aisle-grid"></div>
+      <div class="row">
+        <input id="aisle-custom-input" placeholder="Custom (e.g. Deli, Endcap, 7B)" style="flex:1" onkeydown="if(event.key==='Enter') saveQuickAisle()" />
+        <button type="button" class="primary" onclick="saveQuickAisle()">Save</button>
+      </div>
+      <div class="row" style="justify-content:space-between;margin-bottom:0">
+        <button type="button" class="secondary small" onclick="clearQuickAisle()">Clear Aisle</button>
+        <button type="button" class="secondary small" onclick="closeAisleModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Today's Shop Log Modal -->
   <div id="today-modal" class="modal-backdrop" onclick="if(event.target===this) closeTodayModal()">
     <div class="modal">
@@ -174,7 +201,7 @@
         <input id="edit-name" />
       </div>
       <div class="row">
-        <div class="field" style="width:85px">
+        <div class="field" style="width:75px">
           <label for="edit-qty">Qty</label>
           <input id="edit-qty" />
         </div>
@@ -182,9 +209,13 @@
           <label for="edit-store">Store</label>
           <select id="edit-store"></select>
         </div>
+        <div class="field" style="width:105px">
+          <label for="edit-aisle">Aisle</label>
+          <input id="edit-aisle" placeholder="e.g. 4" />
+        </div>
       </div>
       <div class="field">
-        <label for="edit-cat">Aisle / Category</label>
+        <label for="edit-cat">Category (fallback)</label>
         <select id="edit-cat"></select>
       </div>
       <div class="field">
@@ -233,18 +264,19 @@
     ];
 
     const STORES = [
-      "Any",
-      "Coles",
       "Woolworths",
+      "Coles",
       "Aldi",
       "Big W",
       "Butcher",
+      "Any",
       "Other"
     ];
 
     let allGroceries = [];
     let todayItems = [];
     let selectedStore = "All";
+    let groupByAisle = true;
     let todayNewestFirst = true;
     let lastCheckedId = null;
     let toastTimer = null;
@@ -265,6 +297,28 @@
       return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     }
 
+    function extractAisleNumber(label) {
+      const m = label.match(/^aisle\s*(\d+)/i) || label.match(/^(\d+)/);
+      return m ? Number(m[1]) : null;
+    }
+
+    function compareGroups(a, b) {
+      const numA = extractAisleNumber(a);
+      const numB = extractAisleNumber(b);
+      if (numA !== null && numB !== null) {
+        return numA !== numB ? numA - numB : a.localeCompare(b);
+      }
+      if (numA !== null) return -1;
+      if (numB !== null) return 1;
+
+      const idxA = CATEGORIES.indexOf(a);
+      const idxB = CATEGORIES.indexOf(b);
+      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+      if (idxA !== -1) return 1;
+      if (idxB !== -1) return -1;
+      return a.localeCompare(b);
+    }
+
     function populateSelects() {
       const catOpts = CATEGORIES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
       document.getElementById("g-cat").innerHTML = catOpts;
@@ -273,6 +327,11 @@
       const storeOpts = STORES.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
       document.getElementById("g-store").innerHTML = storeOpts;
       document.getElementById("edit-store").innerHTML = storeOpts;
+
+      const grid = document.getElementById("aisle-quick-grid");
+      grid.innerHTML = Array.from({ length: 16 }, (_, i) => i + 1)
+        .map(n => `<button type="button" class="secondary" onclick="pickQuickAisle('Aisle ${n}')">${n}</button>`)
+        .join("");
     }
 
     function showTab(tab) {
@@ -303,6 +362,12 @@
       renderGroceries();
     }
 
+    function toggleGroupMode() {
+      groupByAisle = !groupByAisle;
+      document.getElementById("group-mode-btn").textContent = groupByAisle ? "Sort: Aisle" : "Sort: Category";
+      renderGroceries();
+    }
+
     function renderStoreChips(activeItems) {
       const counts = { All: activeItems.length };
       for (const s of STORES) counts[s] = 0;
@@ -318,7 +383,8 @@
         </button>
       `).join("");
 
-      const showIncludeAny = selectedStore !== "All" && selectedStore !== "Any";
+      const hasAny = (counts["Any"] || 0) > 0;
+      const showIncludeAny = hasAny && selectedStore !== "All" && selectedStore !== "Any";
       document.getElementById("include-any-wrap").style.display = showIncludeAny ? "flex" : "none";
     }
 
@@ -326,14 +392,18 @@
       const qtyPrefix = item.quantity && item.quantity !== "1"
         ? `<strong>${escapeHtml(item.quantity)}×</strong> `
         : "";
-      const storeBadge = item.store && item.store !== "Any"
+      const storeBadge = item.store && item.store !== "Any" && selectedStore === "All"
         ? `<span class="badge store">${escapeHtml(item.store)}</span>`
         : "";
       const catBadge = showCategoryBadge
         ? `<span class="badge">${escapeHtml(item.category)}</span>`
         : "";
+      const aisleLabel = item.aisle ? item.aisle : "+ Aisle";
+      const aisleBtn = !item.is_checked
+        ? `<button type="button" class="aisle-btn ${item.aisle ? "set" : ""}" onclick="openAisleModal(${item.id})">${escapeHtml(aisleLabel)}</button>`
+        : (item.aisle ? `<span class="badge">${escapeHtml(item.aisle)}</span>` : "");
       const photoBtn = item.image_path
-        ? `<button class="icon-btn" title="View photo" onclick="openPhotoModal(${item.id})">📷</button>`
+        ? `<button type="button" class="icon-btn" title="View photo" onclick="openPhotoModal(${item.id})">📷</button>`
         : "";
       const circle = item.is_checked ? "+" : "○";
       return `
@@ -343,8 +413,9 @@
             <span class="item-text">${qtyPrefix}${escapeHtml(item.item_name)}${storeBadge}${catBadge}</span>
           </div>
           <div class="item-actions">
+            ${aisleBtn}
             ${photoBtn}
-            <button class="icon-btn" title="Edit item" onclick="openEditModal(${item.id})">✎</button>
+            <button type="button" class="icon-btn" title="Edit item" onclick="openEditModal(${item.id})">✎</button>
           </div>
         </li>
       `;
@@ -375,32 +446,74 @@
       } else {
         const grouped = {};
         for (const item of visibleActive) {
-          (grouped[item.category] ||= []).push(item);
+          const key = groupByAisle && item.aisle && item.aisle.trim()
+            ? item.aisle.trim()
+            : (item.category || "Pantry");
+          (grouped[key] ||= []).push(item);
         }
-        const orderedCats = [
-          ...CATEGORIES.filter(c => grouped[c]),
-          ...Object.keys(grouped).filter(c => !CATEGORIES.includes(c)).sort()
-        ];
-        activeBox.innerHTML = orderedCats.map(cat => `
-          <div class="aisle-header">
-            <span>${escapeHtml(cat)}</span>
-            <span>${grouped[cat].length}</span>
-          </div>
-          <ul>${grouped[cat].map(i => renderItemRow(i, false)).join("")}</ul>
-        `).join("");
+        const orderedKeys = groupByAisle
+          ? Object.keys(grouped).sort(compareGroups)
+          : [
+              ...CATEGORIES.filter(c => grouped[c]),
+              ...Object.keys(grouped).filter(c => !CATEGORIES.includes(c)).sort()
+            ];
+        activeBox.innerHTML = orderedKeys.map(key => {
+          const isNumbered = groupByAisle && extractAisleNumber(key) !== null;
+          return `
+            <div class="aisle-header ${isNumbered ? "numbered" : ""}">
+              <span>${escapeHtml(key)}</span>
+              <span>${grouped[key].length}</span>
+            </div>
+            <ul>${grouped[key].map(i => renderItemRow(i, false)).join("")}</ul>
+          `;
+        }).join("");
       }
 
       const filtered = query
         ? checked.filter(i =>
             i.item_name.toLowerCase().includes(query) ||
             i.category.toLowerCase().includes(query) ||
-            (i.store || "").toLowerCase().includes(query)
+            (i.store || "").toLowerCase().includes(query) ||
+            (i.aisle || "").toLowerCase().includes(query)
           )
         : checked;
       const regUl = document.getElementById("regulars-list");
       regUl.innerHTML = filtered.length
         ? filtered.map(i => renderItemRow(i, true)).join("")
         : `<li class="muted" style="padding:0.5rem 0">No matching regulars found.</li>`;
+    }
+
+    function openAisleModal(id) {
+      const item = allGroceries.find(i => i.id === id);
+      if (!item) return;
+      document.getElementById("aisle-item-id").value = item.id;
+      document.getElementById("aisle-modal-title").textContent = `Aisle for ${item.item_name}`;
+      document.getElementById("aisle-custom-input").value = item.aisle || "";
+      document.getElementById("aisle-modal").classList.add("open");
+    }
+
+    function closeAisleModal() {
+      document.getElementById("aisle-modal").classList.remove("open");
+    }
+
+    async function pickQuickAisle(value) {
+      const id = Number(document.getElementById("aisle-item-id").value);
+      await fetch(`/api/groceries/${id}/aisle`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ aisle: value })
+      });
+      closeAisleModal();
+      loadGroceries();
+    }
+
+    function saveQuickAisle() {
+      const val = document.getElementById("aisle-custom-input").value.trim();
+      pickQuickAisle(val || null);
+    }
+
+    function clearQuickAisle() {
+      pickQuickAisle(null);
     }
 
     function showUndoToast(item) {
@@ -424,6 +537,7 @@
     async function addGrocery() {
       const nameEl = document.getElementById("g-name");
       const qtyEl = document.getElementById("g-qty");
+      const aisleEl = document.getElementById("g-aisle");
       const catEl = document.getElementById("g-cat");
       const storeEl = document.getElementById("g-store");
       if (!nameEl.value.trim()) return;
@@ -433,12 +547,14 @@
         body: JSON.stringify({
           item_name: nameEl.value.trim(),
           quantity: qtyEl.value.trim() || "1",
+          aisle: aisleEl.value.trim() || null,
           category: catEl.value,
           store: storeEl.value
         })
       });
       nameEl.value = "";
       qtyEl.value = "1";
+      aisleEl.value = "";
       loadGroceries();
     }
 
@@ -490,13 +606,14 @@
         const storeBadge = item.store && item.store !== "Any"
           ? `<span class="badge store">${escapeHtml(item.store)}</span>`
           : "";
+        const loc = item.aisle ? `${item.aisle} · ${item.category}` : item.category;
         return `
           <li class="item">
             <div style="display:flex;align-items:center;min-width:0;flex:1">
               <span class="order-num">#${item.order}</span>
               <div style="min-width:0">
                 <div class="item-text">${qtyPrefix}${escapeHtml(item.item_name)}${storeBadge}</div>
-                <div class="time-label">${escapeHtml(formatTime(item.checked_at))} · ${escapeHtml(item.category)}</div>
+                <div class="time-label">${escapeHtml(formatTime(item.checked_at))} · ${escapeHtml(loc)}</div>
               </div>
             </div>
             <button type="button" class="secondary small" onclick="toggleGrocery(${item.id}, true)">Undo</button>
@@ -511,8 +628,9 @@
       document.getElementById("edit-id").value = item.id;
       document.getElementById("edit-name").value = item.item_name;
       document.getElementById("edit-qty").value = item.quantity;
+      document.getElementById("edit-aisle").value = item.aisle || "";
       document.getElementById("edit-cat").value = CATEGORIES.includes(item.category) ? item.category : "Pantry";
-      document.getElementById("edit-store").value = STORES.includes(item.store) ? item.store : "Any";
+      document.getElementById("edit-store").value = STORES.includes(item.store) ? item.store : "Woolworths";
       document.getElementById("edit-img-input").value = "";
 
       const preview = document.getElementById("edit-img-preview");
@@ -536,6 +654,7 @@
       const id = Number(document.getElementById("edit-id").value);
       const name = document.getElementById("edit-name").value.trim();
       const qty = document.getElementById("edit-qty").value.trim() || "1";
+      const aisle = document.getElementById("edit-aisle").value.trim() || null;
       const cat = document.getElementById("edit-cat").value;
       const store = document.getElementById("edit-store").value;
       if (!name) return;
@@ -543,7 +662,7 @@
       await fetch(`/api/groceries/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ item_name: name, quantity: qty, category: cat, store: store })
+        body: JSON.stringify({ item_name: name, quantity: qty, aisle: aisle, category: cat, store: store })
       });
 
       const fileInput = document.getElementById("edit-img-input");

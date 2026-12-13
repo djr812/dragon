@@ -17,11 +17,13 @@ with database.get_connection() as conn:
     if "store" not in cols:
         conn.execute("ALTER TABLE grocery_items ADD COLUMN store TEXT NOT NULL DEFAULT 'Any'")
         print("Added store column.")
+    if "aisle" not in cols:
+        conn.execute("ALTER TABLE grocery_items ADD COLUMN aisle TEXT DEFAULT NULL")
+        print("Added aisle column.")
     if "checked_at" not in cols:
         conn.execute("ALTER TABLE grocery_items ADD COLUMN checked_at TEXT DEFAULT NULL")
         print("Added checked_at column.")
 
-    # Auto-tag existing items with (Coles), (Aldi), (Big W), etc. in their name
     rows = conn.execute("SELECT id, item_name, store FROM grocery_items").fetchall()
     tagged = 0
     for row in rows:
@@ -39,4 +41,4 @@ with database.get_connection() as conn:
                 break
 
     conn.commit()
-    print(f"Migration complete. Auto-tagged {tagged} existing items with a store.")
+    print(f"Migration complete. Auto-tagged {tagged} items from name.")

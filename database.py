@@ -44,15 +44,18 @@ def init_db():
         """)
 
         cursor.execute("""
-        CREATE TABLE IF NOT EXISTS grocery_items (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            item_name TEXT NOT NULL,
-            category TEXT NOT NULL DEFAULT 'Pantry',
-            quantity TEXT NOT NULL DEFAULT '1',
-            is_checked INTEGER NOT NULL DEFAULT 0,
-            image_path TEXT DEFAULT NULL,
-            added_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
-        )
+            CREATE TABLE IF NOT EXISTS grocery_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                item_name TEXT NOT NULL,
+                category TEXT NOT NULL DEFAULT 'Pantry',
+                store TEXT NOT NULL DEFAULT 'Woolworths',
+                aisle TEXT DEFAULT NULL,
+                quantity TEXT NOT NULL DEFAULT '1',
+                is_checked INTEGER NOT NULL DEFAULT 0,
+                checked_at TEXT DEFAULT NULL,
+                image_path TEXT DEFAULT NULL,
+                added_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+            )
         """)
 
         conn.commit()

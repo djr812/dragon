@@ -60,6 +60,15 @@ def remove_upload_file(image_path: Optional[str]):
         target.unlink()
 
 
+def normalize_aisle(value: Optional[str]) -> Optional[str]:
+    cleaned = (value or "").strip()
+    if not cleaned:
+        return None
+    if cleaned.isdigit():
+        return f"Aisle {cleaned}"
+    return cleaned
+
+
 @app.middleware("http")
 async def require_login_middleware(request: Request, call_next):
     path = request.url.path
@@ -80,15 +89,21 @@ class LoginRequest(BaseModel):
 class GroceryCreate(BaseModel):
     item_name: str
     category: str = "Pantry"
-    store: str = "Any"
+    store: str = "Woolworths"
+    aisle: Optional[str] = None
     quantity: str = "1"
 
 
 class GroceryUpdate(BaseModel):
     item_name: str
     category: str
-    store: str = "Any"
+    store: str = "Woolworths"
+    aisle: Optional[str] = None
     quantity: str
+
+
+class AisleUpdate(BaseModel):
+    aisle: Optional[str] = None
 
 
 class ChoreCreate(BaseModel):
@@ -180,11 +195,12 @@ def add_grocery(item: GroceryCreate):
         raise HTTPException(status_code=400, detail="Item name is required")
     with database.get_connection() as conn:
         cur = conn.execute(
-            "INSERT INTO grocery_items (item_name, category, store, quantity) VALUES (?, ?, ?, ?)",
+            "INSERT INTO grocery_items (item_name, category, store, aisle, quantity) VALUES (?, ?, ?, ?, ?)",
             (
                 name,
                 item.category.strip() or "Pantry",
-                item.store.strip() or "Any",
+                item.store.strip() or "Woolworths",
+                normalize_aisle(item.aisle),
                 item.quantity.strip() or "1",
             ),
         )
@@ -207,14 +223,34 @@ def update_grocery(item_id: int, item: GroceryUpdate):
         if not existing:
             raise HTTPException(status_code=404, detail="Grocery item not found")
         conn.execute(
-            "UPDATE grocery_items SET item_name = ?, category = ?, store = ?, quantity = ? WHERE id = ?",
+            "UPDATE grocery_items SET item_name = ?, category = ?, store = ?, aisle = ?, quantity = ? WHERE id = ?",
             (
                 name,
                 item.category.strip() or "Pantry",
-                item.store.strip() or "Any",
+                item.store.strip() or "Woolworths",
+                normalize_aisle(item.aisle),
                 item.quantity.strip() or "1",
                 item_id,
             ),
+        )
+        conn.commit()
+        updated = conn.execute(
+            "SELECT * FROM grocery_items WHERE id = ?", (item_id,)
+        ).fetchone()
+        return dict(updated)
+
+
+@app.patch("/api/groceries/{item_id}/aisle")
+def update_grocery_aisle(item_id: int, payload: AisleUpdate):
+    with database.get_connection() as conn:
+        existing = conn.execute(
+            "SELECT * FROM grocery_items WHERE id = ?", (item_id,)
+        ).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Grocery item not found")
+        conn.execute(
+            "UPDATE grocery_items SET aisle = ? WHERE id = ?",
+            (normalize_aisle(payload.aisle), item_id),
         )
         conn.commit()
         updated = conn.execute(
