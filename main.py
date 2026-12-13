@@ -1,12 +1,13 @@
 import os
 import secrets
+import uuid
 from datetime import datetime, timedelta
 from io import BytesIO
 from pathlib import Path
 from typing import Optional
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
@@ -18,6 +19,9 @@ import database
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
+UPLOAD_DIR = STATIC_DIR / "uploads"
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+ALLOWED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 
 load_dotenv(BASE_DIR / ".env")
 
@@ -47,6 +51,15 @@ def is_authenticated(request: Request) -> bool:
         return False
 
 
+def remove_upload_file(image_path: Optional[str]):
+    if not image_path:
+        return
+    filename = Path(image_path).name
+    target = UPLOAD_DIR / filename
+    if target.is_file():
+        target.unlink()
+
+
 @app.middleware("http")
 async def require_login_middleware(request: Request, call_next):
     path = request.url.path
@@ -68,6 +81,12 @@ class GroceryCreate(BaseModel):
     item_name: str
     category: str = "Pantry"
     quantity: str = "1"
+
+
+class GroceryUpdate(BaseModel):
+    item_name: str
+    category: str
+    quantity: str
 
 
 class ChoreCreate(BaseModel):
@@ -132,7 +151,7 @@ def serve_manifest():
 def list_groceries():
     with database.get_connection() as conn:
         rows = conn.execute(
-            "SELECT * FROM grocery_items ORDER BY is_checked ASC, category ASC, item_name ASC"
+            "SELECT * FROM grocery_items ORDER BY is_checked ASC, category ASC, item_name COLLATE NOCASE ASC"
         ).fetchall()
         return [dict(r) for r in rows]
 
@@ -154,6 +173,28 @@ def add_grocery(item: GroceryCreate):
         return dict(created)
 
 
+@app.put("/api/groceries/{item_id}")
+def update_grocery(item_id: int, item: GroceryUpdate):
+    name = item.item_name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Item name is required")
+    with database.get_connection() as conn:
+        existing = conn.execute(
+            "SELECT * FROM grocery_items WHERE id = ?", (item_id,)
+        ).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Grocery item not found")
+        conn.execute(
+            "UPDATE grocery_items SET item_name = ?, category = ?, quantity = ? WHERE id = ?",
+            (name, item.category.strip() or "Pantry", item.quantity.strip() or "1", item_id),
+        )
+        conn.commit()
+        updated = conn.execute(
+            "SELECT * FROM grocery_items WHERE id = ?", (item_id,)
+        ).fetchone()
+        return dict(updated)
+
+
 @app.patch("/api/groceries/{item_id}/toggle")
 def toggle_grocery(item_id: int):
     with database.get_connection() as conn:
@@ -173,12 +214,65 @@ def toggle_grocery(item_id: int):
         return dict(updated)
 
 
-@app.delete("/api/groceries/checked")
-def clear_checked_groceries():
+@app.delete("/api/groceries/{item_id}")
+def delete_grocery(item_id: int):
     with database.get_connection() as conn:
-        cur = conn.execute("DELETE FROM grocery_items WHERE is_checked = 1")
+        existing = conn.execute(
+            "SELECT * FROM grocery_items WHERE id = ?", (item_id,)
+        ).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Grocery item not found")
+        remove_upload_file(existing["image_path"])
+        conn.execute("DELETE FROM grocery_items WHERE id = ?", (item_id,))
         conn.commit()
-        return {"deleted": cur.rowcount}
+        return {"deleted": item_id}
+
+
+@app.post("/api/groceries/{item_id}/image")
+async def upload_grocery_image(item_id: int, file: UploadFile = File(...)):
+    ext = Path(file.filename or "").suffix.lower()
+    if ext not in ALLOWED_IMAGE_EXTS:
+        raise HTTPException(status_code=400, detail="Only JPG, PNG, WEBP, or GIF images are allowed")
+
+    with database.get_connection() as conn:
+        existing = conn.execute(
+            "SELECT * FROM grocery_items WHERE id = ?", (item_id,)
+        ).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Grocery item not found")
+
+        new_filename = f"item_{item_id}_{uuid.uuid4().hex[:8]}{ext}"
+        dest = UPLOAD_DIR / new_filename
+        contents = await file.read()
+        dest.write_bytes(contents)
+
+        remove_upload_file(existing["image_path"])
+        rel_path = f"/static/uploads/{new_filename}"
+        conn.execute(
+            "UPDATE grocery_items SET image_path = ? WHERE id = ?", (rel_path, item_id)
+        )
+        conn.commit()
+        updated = conn.execute(
+            "SELECT * FROM grocery_items WHERE id = ?", (item_id,)
+        ).fetchone()
+        return dict(updated)
+
+
+@app.delete("/api/groceries/{item_id}/image")
+def delete_grocery_image(item_id: int):
+    with database.get_connection() as conn:
+        existing = conn.execute(
+            "SELECT * FROM grocery_items WHERE id = ?", (item_id,)
+        ).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Grocery item not found")
+        remove_upload_file(existing["image_path"])
+        conn.execute("UPDATE grocery_items SET image_path = NULL WHERE id = ?", (item_id,))
+        conn.commit()
+        updated = conn.execute(
+            "SELECT * FROM grocery_items WHERE id = ?", (item_id,)
+        ).fetchone()
+        return dict(updated)
 
 
 # --- CHORES & TARGET REPORTS API ---

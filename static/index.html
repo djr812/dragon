@@ -7,25 +7,50 @@
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#111827" />
   <style>
+    * { box-sizing: border-box; }
     body { font-family: system-ui, sans-serif; margin: 0; background: #111827; color: #f9fafb; }
-    header { background: #1f2937; padding: 1rem; display: flex; justify-content: space-between; align-items: center; }
-    nav button { background: #374151; color: #fff; border: 0; padding: 0.5rem 0.9rem; border-radius: 6px; margin-left: 0.4rem; cursor: pointer; }
+    header { background: #1f2937; padding: 0.9rem 1rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    nav { display: flex; gap: 0.4rem; }
+    nav button { background: #374151; color: #fff; border: 0; padding: 0.5rem 0.85rem; border-radius: 6px; cursor: pointer; font-size: 0.9rem; }
     nav button.active { background: #2563eb; }
     main { max-width: 760px; margin: 1rem auto; padding: 0 1rem 3rem; }
     .card { background: #1f2937; border-radius: 10px; padding: 1rem; margin-bottom: 1rem; }
-    .row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
-    input, select, button { padding: 0.55rem 0.75rem; border-radius: 6px; border: 1px solid #4b5563; background: #111827; color: #f9fafb; }
+    .card h3 { margin-top: 0; margin-bottom: 0.75rem; display: flex; justify-content: space-between; align-items: center; }
+    .count-pill { font-size: 0.8rem; background: #374151; color: #d1d5db; padding: 0.15rem 0.55rem; border-radius: 999px; font-weight: 500; }
+    .row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.65rem; }
+    input, select, button { padding: 0.55rem 0.75rem; border-radius: 6px; border: 1px solid #4b5563; background: #111827; color: #f9fafb; font-size: 0.95rem; }
     button.primary { background: #2563eb; border-color: #2563eb; cursor: pointer; }
+    button.secondary { background: #374151; border-color: #4b5563; cursor: pointer; }
     button.danger { background: #b91c1c; border-color: #b91c1c; cursor: pointer; }
-    button.small { padding: 0.3rem 0.6rem; font-size: 0.8rem; }
+    button.small { padding: 0.3rem 0.55rem; font-size: 0.8rem; }
+    button.icon-btn { background: transparent; border: 1px solid #374151; padding: 0.25rem 0.5rem; font-size: 0.85rem; cursor: pointer; border-radius: 6px; }
+    .aisle-header { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: #93c5fd; margin: 1rem 0 0.3rem; padding-bottom: 0.25rem; border-bottom: 1px solid #374151; display: flex; justify-content: space-between; }
+    .aisle-header:first-child { margin-top: 0; }
     ul { list-style: none; padding: 0; margin: 0; }
-    li.item { display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 0.4rem; border-bottom: 1px solid #374151; }
-    li.clickable { cursor: pointer; }
-    li.checked span.name { text-decoration: line-through; color: #9ca3af; }
-    .badge { font-size: 0.75rem; background: #374151; padding: 0.2rem 0.5rem; border-radius: 999px; margin-left: 0.5rem; }
+    li.item { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.65rem 0.35rem; border-bottom: 1px solid #2d3748; }
+    li.item:last-child { border-bottom: 0; }
+    .item-main { display: flex; align-items: center; gap: 0.65rem; flex: 1; cursor: pointer; min-width: 0; }
+    .check-circle { font-size: 1.15rem; width: 1.3rem; text-align: center; color: #60a5fa; flex-shrink: 0; }
+    .item.checked .check-circle { color: #10b981; }
+    .item-text { overflow: hidden; text-overflow: ellipsis; }
+    .item.checked .item-text { color: #9ca3af; }
+    .item-actions { display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; }
+    .badge { font-size: 0.72rem; background: #374151; color: #d1d5db; padding: 0.15rem 0.45rem; border-radius: 999px; margin-left: 0.35rem; }
+    .muted { color: #9ca3af; font-size: 0.9rem; }
     .bar-bg { background: #374151; height: 10px; border-radius: 999px; overflow: hidden; margin: 0.4rem 0; }
     .bar-fill { background: #10b981; height: 100%; }
     a.pdf-link { color: #93c5fd; font-size: 0.9rem; }
+
+    /* Modals */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75); display: none; align-items: center; justify-content: center; padding: 1rem; z-index: 50; }
+    .modal-backdrop.open { display: flex; }
+    .modal { background: #1f2937; border-radius: 12px; padding: 1.25rem; width: 100%; max-width: 420px; max-height: 90vh; overflow-y: auto; }
+    .modal h3 { margin-top: 0; }
+    .field { margin-bottom: 0.75rem; }
+    .field label { display: block; font-size: 0.85rem; color: #d1d5db; margin-bottom: 0.25rem; }
+    .field input, .field select { width: 100%; }
+    .preview-img { width: 100%; max-height: 220px; object-fit: contain; border-radius: 8px; background: #111827; margin-bottom: 0.5rem; }
+    .lightbox-img { max-width: 95vw; max-height: 85vh; border-radius: 10px; }
   </style>
 </head>
 <body>
@@ -43,25 +68,27 @@
       <div class="card">
         <h3>Add Grocery Item</h3>
         <div class="row">
-          <input id="g-name" placeholder="Item (e.g. Limes, Milk)" style="flex:2" />
-          <input id="g-qty" placeholder="Qty" value="1" style="width:70px" />
-          <select id="g-cat">
-            <option>Produce</option>
-            <option>Dairy &amp; Chilled</option>
-            <option>Meat &amp; Poultry</option>
-            <option>Pantry</option>
-            <option>Household</option>
-          </select>
+          <input id="g-name" placeholder="Item (e.g. Limes, Milk)" style="flex:2;min-width:160px" onkeydown="if(event.key==='Enter') addGrocery()" />
+          <input id="g-qty" placeholder="Qty" value="1" style="width:72px" />
+          <select id="g-cat" style="flex:1;min-width:160px"></select>
           <button class="primary" onclick="addGrocery()">Add</button>
-        </div>
-        <div class="row">
-          <button class="danger" onclick="clearChecked()">Clear Checked Items</button>
         </div>
       </div>
 
       <div class="card">
-        <h3>Shopping List</h3>
-        <ul id="grocery-list"></ul>
+        <h3>To Buy <span id="active-count" class="count-pill">0</span></h3>
+        <div id="active-list"></div>
+      </div>
+
+      <div class="card">
+        <h3>
+          <span>Regulars</span>
+          <span id="checked-count" class="count-pill">0</span>
+        </h3>
+        <div class="row">
+          <input id="regulars-search" placeholder="Search regulars to tap &amp; re-add..." style="width:100%" oninput="renderGroceries()" />
+        </div>
+        <ul id="regulars-list"></ul>
       </div>
     </section>
 
@@ -97,7 +124,81 @@
     </section>
   </main>
 
+  <!-- Edit Item Modal -->
+  <div id="edit-modal" class="modal-backdrop" onclick="if(event.target===this) closeEditModal()">
+    <div class="modal">
+      <h3>Edit Item</h3>
+      <input type="hidden" id="edit-id" />
+      <div class="field">
+        <label for="edit-name">Item Name</label>
+        <input id="edit-name" />
+      </div>
+      <div class="row">
+        <div class="field" style="width:90px">
+          <label for="edit-qty">Qty</label>
+          <input id="edit-qty" />
+        </div>
+        <div class="field" style="flex:1">
+          <label for="edit-cat">Aisle / Category</label>
+          <select id="edit-cat"></select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Product Photo (optional)</label>
+        <img id="edit-img-preview" class="preview-img" style="display:none" alt="Product preview" />
+        <input id="edit-img-input" type="file" accept="image/*" />
+        <div style="margin-top:0.4rem">
+          <button id="edit-img-remove" type="button" class="secondary small" style="display:none" onclick="removeItemImage()">Remove Photo</button>
+        </div>
+      </div>
+      <div class="row" style="justify-content:space-between;margin-top:1rem;margin-bottom:0">
+        <button type="button" class="danger small" onclick="deleteItem()">Delete</button>
+        <div style="display:flex;gap:0.5rem">
+          <button type="button" class="secondary" onclick="closeEditModal()">Cancel</button>
+          <button type="button" class="primary" onclick="saveEdit()">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Photo Lightbox Modal -->
+  <div id="photo-modal" class="modal-backdrop" onclick="closePhotoModal()">
+    <div style="text-align:center">
+      <img id="photo-modal-img" class="lightbox-img" alt="Product photo" />
+      <div id="photo-modal-caption" style="margin-top:0.5rem;color:#e5e7eb"></div>
+    </div>
+  </div>
+
   <script>
+    const CATEGORIES = [
+      "Produce",
+      "Bakery",
+      "Meat & Deli",
+      "Dairy & Chilled",
+      "Frozen",
+      "Pantry",
+      "Breakfast, Snacks & Drinks",
+      "Household & Cleaning",
+      "Personal Care & Pharmacy"
+    ];
+
+    let allGroceries = [];
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function populateCategorySelects() {
+      const options = CATEGORIES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+      document.getElementById("g-cat").innerHTML = options;
+      document.getElementById("edit-cat").innerHTML = options;
+    }
+
     function showTab(tab) {
       document.getElementById("view-groceries").style.display = tab === "groceries" ? "block" : "none";
       document.getElementById("view-chores").style.display = tab === "chores" ? "block" : "none";
@@ -107,29 +208,73 @@
       if (tab === "chores") loadChores();
     }
 
-    async function logout() {
-      await fetch("/api/logout", { method: "POST" });
-      window.location.href = "/login";
-    }
-
     async function loadGroceries() {
       const res = await fetch("/api/groceries");
-      const items = await res.json();
-      const ul = document.getElementById("grocery-list");
-      ul.innerHTML = "";
-      for (const item of items) {
-        const li = document.createElement("li");
-        li.className = "item clickable" + (item.is_checked ? " checked" : "");
-        li.onclick = () => toggleGrocery(item.id);
-        li.innerHTML = `
-          <div>
-            <span class="name"><strong>${item.quantity}x</strong> ${item.item_name}</span>
-            <span class="badge">${item.category}</span>
+      allGroceries = await res.json();
+      renderGroceries();
+    }
+
+    function renderItemRow(item, showCategoryBadge) {
+      const qtyPrefix = item.quantity && item.quantity !== "1"
+        ? `<strong>${escapeHtml(item.quantity)}×</strong> `
+        : "";
+      const catBadge = showCategoryBadge
+        ? `<span class="badge">${escapeHtml(item.category)}</span>`
+        : "";
+      const photoBtn = item.image_path
+        ? `<button class="icon-btn" title="View photo" onclick="openPhotoModal(${item.id})">📷</button>`
+        : "";
+      const circle = item.is_checked ? "+" : "○";
+      return `
+        <li class="item ${item.is_checked ? "checked" : ""}">
+          <div class="item-main" onclick="toggleGrocery(${item.id})">
+            <span class="check-circle">${circle}</span>
+            <span class="item-text">${qtyPrefix}${escapeHtml(item.item_name)}${catBadge}</span>
           </div>
-          <span>${item.is_checked ? "✓" : "○"}</span>
-        `;
-        ul.appendChild(li);
+          <div class="item-actions">
+            ${photoBtn}
+            <button class="icon-btn" title="Edit item" onclick="openEditModal(${item.id})">✎</button>
+          </div>
+        </li>
+      `;
+    }
+
+    function renderGroceries() {
+      const active = allGroceries.filter(i => !i.is_checked);
+      const checked = allGroceries.filter(i => i.is_checked);
+      const query = document.getElementById("regulars-search").value.trim().toLowerCase();
+
+      document.getElementById("active-count").textContent = active.length;
+      document.getElementById("checked-count").textContent = checked.length;
+
+      const activeBox = document.getElementById("active-list");
+      if (active.length === 0) {
+        activeBox.innerHTML = `<p class="muted">Nothing left to buy. Tap any item under Regulars to add it back.</p>`;
+      } else {
+        const grouped = {};
+        for (const item of active) {
+          (grouped[item.category] ||= []).push(item);
+        }
+        const orderedCats = [
+          ...CATEGORIES.filter(c => grouped[c]),
+          ...Object.keys(grouped).filter(c => !CATEGORIES.includes(c)).sort()
+        ];
+        activeBox.innerHTML = orderedCats.map(cat => `
+          <div class="aisle-header">
+            <span>${escapeHtml(cat)}</span>
+            <span>${grouped[cat].length}</span>
+          </div>
+          <ul>${grouped[cat].map(i => renderItemRow(i, false)).join("")}</ul>
+        `).join("");
       }
+
+      const filtered = query
+        ? checked.filter(i => i.item_name.toLowerCase().includes(query) || i.category.toLowerCase().includes(query))
+        : checked;
+      const regUl = document.getElementById("regulars-list");
+      regUl.innerHTML = filtered.length
+        ? filtered.map(i => renderItemRow(i, true)).join("")
+        : `<li class="muted" style="padding:0.5rem 0">No matching regulars found.</li>`;
     }
 
     async function addGrocery() {
@@ -156,9 +301,82 @@
       loadGroceries();
     }
 
-    async function clearChecked() {
-      await fetch("/api/groceries/checked", { method: "DELETE" });
+    function openEditModal(id) {
+      const item = allGroceries.find(i => i.id === id);
+      if (!item) return;
+      document.getElementById("edit-id").value = item.id;
+      document.getElementById("edit-name").value = item.item_name;
+      document.getElementById("edit-qty").value = item.quantity;
+      document.getElementById("edit-cat").value = CATEGORIES.includes(item.category) ? item.category : "Pantry";
+      document.getElementById("edit-img-input").value = "";
+
+      const preview = document.getElementById("edit-img-preview");
+      const removeBtn = document.getElementById("edit-img-remove");
+      if (item.image_path) {
+        preview.src = item.image_path;
+        preview.style.display = "block";
+        removeBtn.style.display = "inline-block";
+      } else {
+        preview.style.display = "none";
+        removeBtn.style.display = "none";
+      }
+      document.getElementById("edit-modal").classList.add("open");
+    }
+
+    function closeEditModal() {
+      document.getElementById("edit-modal").classList.remove("open");
+    }
+
+    async function saveEdit() {
+      const id = Number(document.getElementById("edit-id").value);
+      const name = document.getElementById("edit-name").value.trim();
+      const qty = document.getElementById("edit-qty").value.trim() || "1";
+      const cat = document.getElementById("edit-cat").value;
+      if (!name) return;
+
+      await fetch(`/api/groceries/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ item_name: name, quantity: qty, category: cat })
+      });
+
+      const fileInput = document.getElementById("edit-img-input");
+      if (fileInput.files.length > 0) {
+        const formData = new FormData();
+        formData.append("file", fileInput.files[0]);
+        await fetch(`/api/groceries/${id}/image`, { method: "POST", body: formData });
+      }
+
+      closeEditModal();
       loadGroceries();
+    }
+
+    async function removeItemImage() {
+      const id = Number(document.getElementById("edit-id").value);
+      await fetch(`/api/groceries/${id}/image`, { method: "DELETE" });
+      document.getElementById("edit-img-preview").style.display = "none";
+      document.getElementById("edit-img-remove").style.display = "none";
+      loadGroceries();
+    }
+
+    async function deleteItem() {
+      const id = Number(document.getElementById("edit-id").value);
+      if (!confirm("Permanently delete this item?")) return;
+      await fetch(`/api/groceries/${id}`, { method: "DELETE" });
+      closeEditModal();
+      loadGroceries();
+    }
+
+    function openPhotoModal(id) {
+      const item = allGroceries.find(i => i.id === id);
+      if (!item || !item.image_path) return;
+      document.getElementById("photo-modal-img").src = item.image_path;
+      document.getElementById("photo-modal-caption").textContent = item.item_name;
+      document.getElementById("photo-modal").classList.add("open");
+    }
+
+    function closePhotoModal() {
+      document.getElementById("photo-modal").classList.remove("open");
     }
 
     async function loadChores() {
@@ -167,8 +385,8 @@
 
       const userSel = document.getElementById("c-user");
       const choreSel = document.getElementById("c-chore");
-      userSel.innerHTML = data.users.map(u => `<option value="${u.id}">${u.name}</option>`).join("");
-      choreSel.innerHTML = data.chores.map(c => `<option value="${c.id}">${c.title} (+${c.points} pts)</option>`).join("");
+      userSel.innerHTML = data.users.map(u => `<option value="${u.id}">${escapeHtml(u.name)}</option>`).join("");
+      choreSel.innerHTML = data.chores.map(c => `<option value="${c.id}">${escapeHtml(c.title)} (+${c.points} pts)</option>`).join("");
 
       const box = document.getElementById("chore-summaries");
       box.innerHTML = data.users.map(u => {
@@ -176,7 +394,7 @@
         return `
           <div style="margin-bottom:1rem">
             <div style="display:flex;justify-content:space-between">
-              <strong>${u.name}</strong>
+              <strong>${escapeHtml(u.name)}</strong>
               <span>${u.total_points} / ${u.weekly_target_points} pts (${u.target_pct}%)</span>
             </div>
             <div class="bar-bg"><div class="bar-fill" style="width:${width}%"></div></div>
@@ -192,9 +410,9 @@
       manageList.innerHTML = data.chores.map(c => `
         <li class="item">
           <div>
-            <span>${c.title}</span>
+            <span>${escapeHtml(c.title)}</span>
             <span class="badge">${c.points} pts</span>
-            <span class="badge">${c.frequency}</span>
+            <span class="badge">${escapeHtml(c.frequency)}</span>
           </div>
           <button class="danger small" onclick="deleteChore(${c.id})">Delete</button>
         </li>
@@ -237,6 +455,12 @@
       loadChores();
     }
 
+    async function logout() {
+      await fetch("/api/logout", { method: "POST" });
+      window.location.href = "/login";
+    }
+
+    populateCategorySelects();
     loadGroceries();
   </script>
 </body>
