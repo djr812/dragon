@@ -50,6 +50,7 @@ def init_db():
             category TEXT NOT NULL DEFAULT 'Pantry',
             quantity TEXT NOT NULL DEFAULT '1',
             is_checked INTEGER NOT NULL DEFAULT 0,
+            image_path TEXT DEFAULT NULL,
             added_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
         )
         """)
