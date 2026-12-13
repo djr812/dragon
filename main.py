@@ -80,12 +80,14 @@ class LoginRequest(BaseModel):
 class GroceryCreate(BaseModel):
     item_name: str
     category: str = "Pantry"
+    store: str = "Any"
     quantity: str = "1"
 
 
 class GroceryUpdate(BaseModel):
     item_name: str
     category: str
+    store: str = "Any"
     quantity: str
 
 
@@ -156,6 +158,21 @@ def list_groceries():
         return [dict(r) for r in rows]
 
 
+@app.get("/api/groceries/today")
+def list_today_checked():
+    with database.get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT * FROM grocery_items
+            WHERE is_checked = 1
+              AND checked_at IS NOT NULL
+              AND date(checked_at) = date('now', 'localtime')
+            ORDER BY checked_at ASC, id ASC
+            """
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
 @app.post("/api/groceries", status_code=201)
 def add_grocery(item: GroceryCreate):
     name = item.item_name.strip()
@@ -163,8 +180,13 @@ def add_grocery(item: GroceryCreate):
         raise HTTPException(status_code=400, detail="Item name is required")
     with database.get_connection() as conn:
         cur = conn.execute(
-            "INSERT INTO grocery_items (item_name, category, quantity) VALUES (?, ?, ?)",
-            (name, item.category.strip() or "Pantry", item.quantity.strip() or "1"),
+            "INSERT INTO grocery_items (item_name, category, store, quantity) VALUES (?, ?, ?, ?)",
+            (
+                name,
+                item.category.strip() or "Pantry",
+                item.store.strip() or "Any",
+                item.quantity.strip() or "1",
+            ),
         )
         conn.commit()
         created = conn.execute(
@@ -185,8 +207,14 @@ def update_grocery(item_id: int, item: GroceryUpdate):
         if not existing:
             raise HTTPException(status_code=404, detail="Grocery item not found")
         conn.execute(
-            "UPDATE grocery_items SET item_name = ?, category = ?, quantity = ? WHERE id = ?",
-            (name, item.category.strip() or "Pantry", item.quantity.strip() or "1", item_id),
+            "UPDATE grocery_items SET item_name = ?, category = ?, store = ?, quantity = ? WHERE id = ?",
+            (
+                name,
+                item.category.strip() or "Pantry",
+                item.store.strip() or "Any",
+                item.quantity.strip() or "1",
+                item_id,
+            ),
         )
         conn.commit()
         updated = conn.execute(
@@ -203,10 +231,16 @@ def toggle_grocery(item_id: int):
         ).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Grocery item not found")
-        new_state = 0 if existing["is_checked"] else 1
-        conn.execute(
-            "UPDATE grocery_items SET is_checked = ? WHERE id = ?", (new_state, item_id)
-        )
+        if existing["is_checked"] == 0:
+            conn.execute(
+                "UPDATE grocery_items SET is_checked = 1, checked_at = datetime('now', 'localtime') WHERE id = ?",
+                (item_id,),
+            )
+        else:
+            conn.execute(
+                "UPDATE grocery_items SET is_checked = 0, checked_at = NULL WHERE id = ?",
+                (item_id,),
+            )
         conn.commit()
         updated = conn.execute(
             "SELECT * FROM grocery_items WHERE id = ?", (item_id,)
