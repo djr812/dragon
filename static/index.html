@@ -17,7 +17,7 @@
     .card { background: #1f2937; border-radius: 10px; padding: 1rem; margin-bottom: 1rem; }
     .card-header { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
     .card-header h3 { margin: 0; display: flex; align-items: center; gap: 0.5rem; }
-    .header-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .header-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
     .card > h3 { margin-top: 0; margin-bottom: 0.75rem; display: flex; justify-content: space-between; align-items: center; }
     .count-pill { font-size: 0.8rem; background: #374151; color: #d1d5db; padding: 0.15rem 0.55rem; border-radius: 999px; font-weight: 500; }
     .row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.65rem; }
@@ -34,8 +34,9 @@
     button.aisle-btn { background: #111827; border: 1px dashed #4b5563; color: #9ca3af; padding: 0.2rem 0.48rem; font-size: 0.75rem; cursor: pointer; border-radius: 999px; }
     button.aisle-btn.set { border-style: solid; border-color: #065f46; background: #064e3b; color: #a7f3d0; }
     .chip-bar { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.65rem; }
-    .chip { background: #111827; color: #d1d5db; border: 1px solid #4b5563; border-radius: 999px; padding: 0.3rem 0.7rem; font-size: 0.82rem; cursor: pointer; }
+    .chip { background: #111827; color: #d1d5db; border: 1px solid #4b5563; border-radius: 999px; padding: 0.3rem 0.7rem; font-size: 0.82rem; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem; }
     .chip.active { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 600; }
+    .member-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
     .aisle-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.45rem; margin-bottom: 0.85rem; }
     .aisle-grid button { padding: 0.55rem 0.25rem; font-size: 0.9rem; cursor: pointer; }
     .include-any { display: flex; align-items: center; gap: 0.45rem; font-size: 0.85rem; color: #d1d5db; margin-bottom: 0.75rem; cursor: pointer; }
@@ -51,12 +52,15 @@
     .item.checked .check-circle { color: #10b981; }
     .item-text { overflow: hidden; text-overflow: ellipsis; }
     .item.checked .item-text { color: #9ca3af; }
+    .item.checked .chore-title { text-decoration: line-through; color: #9ca3af; }
     .item-actions { display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; }
     .badge { font-size: 0.72rem; background: #374151; color: #d1d5db; padding: 0.15rem 0.45rem; border-radius: 999px; margin-left: 0.35rem; }
     .badge.store { background: #1e3a5f; color: #bfdbfe; }
+    .badge.star { background: #78350f; color: #fde68a; }
     .order-num { font-size: 0.8rem; color: #9ca3af; width: 2rem; flex-shrink: 0; }
     .time-label { font-size: 0.78rem; color: #9ca3af; margin-top: 0.1rem; }
     .muted { color: #9ca3af; font-size: 0.9rem; }
+    .error-banner { background: #7f1d1d; color: #fecaca; padding: 0.75rem; border-radius: 8px; font-size: 0.9rem; margin-bottom: 0.75rem; }
     .bar-bg { background: #374151; height: 10px; border-radius: 999px; overflow: hidden; margin: 0.4rem 0; }
     .bar-fill { background: #10b981; height: 100%; }
     a.pdf-link { color: #93c5fd; font-size: 0.9rem; }
@@ -136,32 +140,24 @@
 
     <section id="view-chores" style="display:none">
       <div class="card">
-        <h3>Log Completed Chore</h3>
-        <div class="row">
-          <select id="c-user"></select>
-          <select id="c-chore" style="flex:1"></select>
-          <button class="primary" onclick="logChore()">Log Completion</button>
+        <div class="card-header">
+          <h3>Dragon Touch Chores</h3>
+          <div class="header-actions">
+            <button class="secondary small" onclick="shiftChoreDate(-1)">←</button>
+            <button id="chore-date-label" class="secondary small" onclick="resetChoreDate()">Today</button>
+            <button class="secondary small" onclick="shiftChoreDate(1)">→</button>
+            <button class="primary small" onclick="loadECalendarChores()">Refresh</button>
+          </div>
         </div>
+        <div id="ecal-error" class="error-banner" style="display:none"></div>
+        <div id="ecal-member-chips" class="chip-bar"></div>
+        <div id="ecal-summary" class="muted" style="margin-bottom:0.65rem"></div>
+        <ul id="ecal-task-list"></ul>
       </div>
 
       <div class="card">
-        <h3>Target Progress &amp; Reports (Last 7 Days)</h3>
+        <h3>Local Target Progress &amp; PDF Reports (Last 7 Days)</h3>
         <div id="chore-summaries"></div>
-      </div>
-
-      <div class="card">
-        <h3>Manage Chores</h3>
-        <div class="row">
-          <input id="new-chore-title" placeholder="Chore name (e.g. Mow lawn)" style="flex:2" />
-          <input id="new-chore-points" type="number" value="15" min="1" style="width:80px" />
-          <select id="new-chore-freq">
-            <option value="daily">Daily</option>
-            <option value="weekly">Weekly</option>
-            <option value="as-needed">As needed</option>
-          </select>
-          <button class="primary" onclick="createChore()">Add Chore</button>
-        </div>
-        <ul id="manage-chore-list"></ul>
       </div>
     </section>
   </main>
@@ -298,6 +294,11 @@
     let lastCheckedId = null;
     let toastTimer = null;
 
+    // Live Dragon Touch (eCalendar) state
+    let ecalData = { date: "", members: [], tasks: [] };
+    let selectedMemberId = "All";
+    let choreDateOffset = 0;
+
     function escapeHtml(str) {
       return String(str)
         .replace(/&/g, "&amp;")
@@ -314,6 +315,15 @@
       return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     }
 
+    function getLocalDateStr(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
     function extractAisleNumber(label) {
       const m = label.match(/^aisle\s*(\d+)/i) || label.match(/^(\d+)/);
       return m ? Number(m[1]) : null;
@@ -324,13 +334,13 @@
       if (descending) {
         const preIdx = BEFORE_AISLE_11.indexOf(label);
         if (preIdx !== -1) return [0, preIdx];
-        if (num !== null) return [1, -num]; // 11, 10, 9 ... 1
+        if (num !== null) return [1, -num];
         const postIdx = AFTER_AISLE_1.indexOf(label);
         if (postIdx !== -1) return [2, postIdx];
         const catIdx = CATEGORIES.indexOf(label);
         return [3, catIdx !== -1 ? catIdx : 999];
       } else {
-        if (num !== null) return [0, num]; // 1, 2, 3 ... 11
+        if (num !== null) return [0, num];
         const catIdx = CATEGORIES.indexOf(label);
         if (catIdx !== -1) return [1, catIdx];
         return [2, 999];
@@ -369,13 +379,17 @@
       document.getElementById("tab-groceries").classList.toggle("active", tab === "groceries");
       document.getElementById("tab-chores").classList.toggle("active", tab === "chores");
       if (tab === "groceries") loadGroceries();
-      if (tab === "chores") loadChores();
+      if (tab === "chores") {
+        loadECalendarChores();
+        loadLocalChoreReports();
+      }
     }
 
+    // --- GROCERIES ---
     async function loadGroceries() {
       const [allRes, todayRes] = await Promise.all([
-        fetch("/api/groceries"),
-        fetch("/api/groceries/today")
+        fetch("/api/groceries", { cache: "no-store" }),
+        fetch("/api/groceries/today", { cache: "no-store" })
       ]);
       allGroceries = await allRes.json();
       todayItems = await todayRes.json();
@@ -534,9 +548,7 @@
       document.getElementById("aisle-modal").classList.add("open");
     }
 
-    function closeAisleModal() {
-      document.getElementById("aisle-modal").classList.remove("open");
-    }
+    function closeAisleModal() { document.getElementById("aisle-modal").classList.remove("open"); }
 
     async function pickQuickAisle(value) {
       const id = Number(document.getElementById("aisle-item-id").value);
@@ -549,14 +561,8 @@
       loadGroceries();
     }
 
-    function saveQuickAisle() {
-      const val = document.getElementById("aisle-custom-input").value.trim();
-      pickQuickAisle(val || null);
-    }
-
-    function clearQuickAisle() {
-      pickQuickAisle(null);
-    }
+    function saveQuickAisle() { pickQuickAisle(document.getElementById("aisle-custom-input").value.trim() || null); }
+    function clearQuickAisle() { pickQuickAisle(null); }
 
     function showUndoToast(item) {
       lastCheckedId = item.id;
@@ -603,28 +609,22 @@
     async function toggleGrocery(id, fromTodayModal = false) {
       const res = await fetch(`/api/groceries/${id}/toggle`, { method: "PATCH" });
       const updated = await res.json();
-      if (updated.is_checked === 1 && !fromTodayModal) {
-        showUndoToast(updated);
-      }
+      if (updated.is_checked === 1 && !fromTodayModal) showUndoToast(updated);
       loadGroceries();
     }
 
     async function openTodayModal() {
       document.getElementById("today-date").textContent = new Date().toLocaleDateString([], {
-        weekday: "long",
-        day: "numeric",
-        month: "long"
+        weekday: "long", day: "numeric", month: "long"
       });
-      const res = await fetch("/api/groceries/today");
+      const res = await fetch("/api/groceries/today", { cache: "no-store" });
       todayItems = await res.json();
       document.getElementById("today-count").textContent = todayItems.length;
       renderTodayList();
       document.getElementById("today-modal").classList.add("open");
     }
 
-    function closeTodayModal() {
-      document.getElementById("today-modal").classList.remove("open");
-    }
+    function closeTodayModal() { document.getElementById("today-modal").classList.remove("open"); }
 
     function toggleTodayOrder() {
       todayNewestFirst = !todayNewestFirst;
@@ -642,12 +642,8 @@
       const ordered = todayNewestFirst ? numbered.slice().reverse() : numbered;
 
       ul.innerHTML = ordered.map(item => {
-        const qtyPrefix = item.quantity && item.quantity !== "1"
-          ? `<strong>${escapeHtml(item.quantity)}×</strong> `
-          : "";
-        const storeBadge = item.store && item.store !== "Any"
-          ? `<span class="badge store">${escapeHtml(item.store)}</span>`
-          : "";
+        const qtyPrefix = item.quantity && item.quantity !== "1" ? `<strong>${escapeHtml(item.quantity)}×</strong> ` : "";
+        const storeBadge = item.store && item.store !== "Any" ? `<span class="badge store">${escapeHtml(item.store)}</span>` : "";
         const loc = item.aisle ? `${item.aisle} · ${item.category}` : item.category;
         return `
           <li class="item">
@@ -688,9 +684,7 @@
       document.getElementById("edit-modal").classList.add("open");
     }
 
-    function closeEditModal() {
-      document.getElementById("edit-modal").classList.remove("open");
-    }
+    function closeEditModal() { document.getElementById("edit-modal").classList.remove("open"); }
 
     async function saveEdit() {
       const id = Number(document.getElementById("edit-id").value);
@@ -742,19 +736,149 @@
       document.getElementById("photo-modal").classList.add("open");
     }
 
-    function closePhotoModal() {
-      document.getElementById("photo-modal").classList.remove("open");
+    function closePhotoModal() { document.getElementById("photo-modal").classList.remove("open"); }
+
+    // --- LIVE DRAGON TOUCH CHORES ---
+    function shiftChoreDate(delta) {
+      choreDateOffset += delta;
+      loadECalendarChores();
     }
 
-    async function loadChores() {
-      const res = await fetch("/api/chores/overview?days=7");
+    function resetChoreDate() {
+      choreDateOffset = 0;
+      loadECalendarChores();
+    }
+
+    function setMemberFilter(memberId) {
+      selectedMemberId = memberId;
+      renderECalendarChores();
+    }
+
+    async function loadECalendarChores() {
+      const dateStr = getLocalDateStr(choreDateOffset);
+      document.getElementById("chore-date-label").textContent = choreDateOffset === 0 ? "Today" : dateStr;
+      const errBox = document.getElementById("ecal-error");
+      errBox.style.display = "none";
+      document.getElementById("ecal-task-list").innerHTML = `<li class="muted" style="padding:0.5rem 0">Syncing with Dragon Touch...</li>`;
+
+      try {
+        const res = await fetch(`/api/ecalendar/tasks?date=${encodeURIComponent(dateStr)}`, { cache: "no-store" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to load Dragon Touch chores");
+        ecalData = data;
+        renderECalendarChores();
+      } catch (err) {
+        errBox.textContent = `Dragon Touch sync error: ${err.message}`;
+        errBox.style.display = "block";
+        document.getElementById("ecal-task-list").innerHTML = "";
+      }
+    }
+
+    function renderECalendarChores() {
+      const tasks = ecalData.tasks || [];
+      const members = ecalData.members || [];
+
+      const chipHtml = [
+        `<button type="button" class="chip ${selectedMemberId === "All" ? "active" : ""}" onclick="setMemberFilter('All')">All (${tasks.length})</button>`,
+        ...members.map(m => {
+          const mTasks = tasks.filter(t => (t.members || []).some(tm => tm.id === m.id));
+          const mDone = mTasks.filter(t => t.completedStatus === 1).length;
+          const mStars = mTasks.filter(t => t.completedStatus === 1).reduce((s, t) => s + (t.starCount || 0), 0);
+          return `
+            <button type="button" class="chip ${selectedMemberId === m.id ? "active" : ""}" onclick="setMemberFilter('${escapeHtml(m.id)}')">
+              <span class="member-dot" style="background:${escapeHtml(m.color)}"></span>
+              ${escapeHtml(m.name)} (${mDone}/${mTasks.length} · ★${mStars})
+            </button>
+          `;
+        })
+      ].join("");
+      document.getElementById("ecal-member-chips").innerHTML = chipHtml;
+
+      const visible = selectedMemberId === "All"
+        ? tasks
+        : tasks.filter(t => (t.members || []).some(m => m.id === selectedMemberId));
+
+      const doneCount = visible.filter(t => t.completedStatus === 1).length;
+      const earnedStars = visible.filter(t => t.completedStatus === 1).reduce((s, t) => s + (t.starCount || 0), 0);
+      const totalStars = visible.reduce((s, t) => s + (t.starCount || 0), 0);
+      document.getElementById("ecal-summary").textContent =
+        `${doneCount} of ${visible.length} completed · ★ ${earnedStars} / ${totalStars} stars`;
+
+      const ul = document.getElementById("ecal-task-list");
+      if (visible.length === 0) {
+        ul.innerHTML = `<li class="muted" style="padding:0.5rem 0">No chores scheduled for this day.</li>`;
+        return;
+      }
+
+      const sorted = visible.slice().sort((a, b) => a.completedStatus - b.completedStatus);
+      ul.innerHTML = sorted.map(t => {
+        const isDone = t.completedStatus === 1;
+        const starBadge = t.starCount ? `<span class="badge star">★ ${t.starCount}</span>` : "";
+        const memberBadges = (t.members || []).map(m =>
+          `<span class="badge" style="border-left:3px solid ${escapeHtml(m.color)}">${escapeHtml(m.name)}</span>`
+        ).join("");
+        const subParts = [t.description, t.recurrence || (t.isAnyTime ? "Anytime" : "")].filter(Boolean);
+        return `
+          <li class="item ${isDone ? "checked" : ""}">
+            <div class="item-main" onclick="toggleECalendarTask('${escapeHtml(t.eventId)}', ${t.taskMode})">
+              <span class="check-circle">${isDone ? "✓" : "○"}</span>
+              <div style="min-width:0">
+                <div class="item-text">
+                  <span class="chore-title">${escapeHtml(t.title)}</span>${starBadge}${memberBadges}
+                </div>
+                ${subParts.length ? `<div class="time-label">${escapeHtml(subParts.join(" · "))}</div>` : ""}
+              </div>
+            </div>
+          </li>
+        `;
+      }).join("");
+    }
+
+    async function toggleECalendarTask(eventId, taskMode) {
+      const task = (ecalData.tasks || []).find(t => t.eventId === eventId && t.taskMode === taskMode);
+      if (!task) return;
+
+      const targetStatus = task.completedStatus === 1 ? 0 : 1;
+      const errBox = document.getElementById("ecal-error");
+      errBox.style.display = "none";
+
+      try {
+        const res = await fetch("/api/ecalendar/complete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            eventId: task.eventId,
+            taskMode: task.taskMode,
+            routineSourceEventId: task.routineSourceEventId,
+            routineInstanceDate: task.routineInstanceDate,
+            routinePeriod: task.routinePeriod || 1,
+            startDatetime: task.startDatetime,
+            version: task.version,
+            targetCompletedStatus: targetStatus,
+            completeUserCalendarCategoryId: task.primaryMemberId,
+            taskTimeoutPenaltyStarPercent: task.taskTimeoutPenaltyStarPercent || "0",
+            taskTimeoutPenaltyStarCount: task.taskTimeoutPenaltyStarCount || "0",
+            taskTimeoutStatus: task.taskTimeoutStatus || "0"
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to update Dragon Touch");
+
+        const updated = data.data || {};
+        task.completedStatus = updated.completedStatus !== undefined ? Number(updated.completedStatus) : targetStatus;
+        if (updated.version !== undefined && updated.version !== null) {
+          task.version = Number(updated.version);
+        }
+        renderECalendarChores();
+      } catch (err) {
+        errBox.textContent = `Could not update chore: ${err.message}`;
+        errBox.style.display = "block";
+      }
+    }
+
+    async function loadLocalChoreReports() {
+      const res = await fetch("/api/chores/overview?days=7", { cache: "no-store" });
       const data = await res.json();
-
-      const userSel = document.getElementById("c-user");
-      const choreSel = document.getElementById("c-chore");
-      userSel.innerHTML = data.users.map(u => `<option value="${u.id}">${escapeHtml(u.name)}</option>`).join("");
-      choreSel.innerHTML = data.chores.map(c => `<option value="${c.id}">${escapeHtml(c.title)} (+${c.points} pts)</option>`).join("");
-
       const box = document.getElementById("chore-summaries");
       box.innerHTML = data.users.map(u => {
         const width = Math.min(100, Math.max(0, u.target_pct));
@@ -772,54 +896,6 @@
           </div>
         `;
       }).join("");
-
-      const manageList = document.getElementById("manage-chore-list");
-      manageList.innerHTML = data.chores.map(c => `
-        <li class="item">
-          <div>
-            <span>${escapeHtml(c.title)}</span>
-            <span class="badge">${c.points} pts</span>
-            <span class="badge">${escapeHtml(c.frequency)}</span>
-          </div>
-          <button class="danger small" onclick="deleteChore(${c.id})">Delete</button>
-        </li>
-      `).join("");
-    }
-
-    async function logChore() {
-      const userId = Number(document.getElementById("c-user").value);
-      const choreId = Number(document.getElementById("c-chore").value);
-      if (!choreId) return;
-      await fetch("/api/chores/log", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: userId, chore_id: choreId })
-      });
-      loadChores();
-    }
-
-    async function createChore() {
-      const titleEl = document.getElementById("new-chore-title");
-      const ptsEl = document.getElementById("new-chore-points");
-      const freqEl = document.getElementById("new-chore-freq");
-      if (!titleEl.value.trim()) return;
-      await fetch("/api/chores", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: titleEl.value.trim(),
-          points: Number(ptsEl.value) || 10,
-          frequency: freqEl.value
-        })
-      });
-      titleEl.value = "";
-      ptsEl.value = "15";
-      loadChores();
-    }
-
-    async function deleteChore(id) {
-      await fetch(`/api/chores/${id}`, { method: "DELETE" });
-      loadChores();
     }
 
     async function logout() {
