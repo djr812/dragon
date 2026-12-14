@@ -22,6 +22,10 @@
     .count-pill { font-size: 0.8rem; background: #374151; color: #d1d5db; padding: 0.15rem 0.55rem; border-radius: 999px; font-weight: 500; }
     .row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.65rem; }
     input, select, button { padding: 0.55rem 0.75rem; border-radius: 6px; border: 1px solid #4b5563; background: #111827; color: #f9fafb; font-size: 0.95rem; }
+    .search-wrap { position: relative; width: 100%; }
+    .search-wrap input { width: 100%; padding-right: 2.5rem; }
+    .search-clear { position: absolute; right: 0.4rem; top: 50%; transform: translateY(-50%); background: #374151; border: 0; color: #f9fafb; width: 1.7rem; height: 1.7rem; border-radius: 999px; padding: 0; font-size: 0.85rem; line-height: 1; cursor: pointer; display: none; align-items: center; justify-content: center; }
+    .search-clear.visible { display: flex; }
     button.primary { background: #2563eb; border-color: #2563eb; cursor: pointer; }
     button.secondary { background: #374151; border-color: #4b5563; cursor: pointer; }
     button.danger { background: #b91c1c; border-color: #b91c1c; cursor: pointer; }
@@ -121,7 +125,10 @@
           <span id="checked-count" class="count-pill">0</span>
         </h3>
         <div class="row">
-          <input id="regulars-search" placeholder="Search regulars to tap &amp; re-add..." style="width:100%" oninput="renderGroceries()" />
+          <div class="search-wrap">
+            <input id="regulars-search" placeholder="Search regulars to tap &amp; re-add..." oninput="renderGroceries()" />
+            <button id="regulars-clear-btn" type="button" class="search-clear" title="Clear search" aria-label="Clear search" onclick="clearRegularsSearch()">✕</button>
+          </div>
         </div>
         <ul id="regulars-list"></ul>
       </div>
@@ -379,6 +386,13 @@
       }
     }
 
+    function clearRegularsSearch() {
+      const input = document.getElementById("regulars-search");
+      input.value = "";
+      renderGroceries();
+      input.focus();
+    }
+
     function setStoreFilter(store) {
       selectedStore = store;
       renderGroceries();
@@ -449,8 +463,10 @@
       const active = allGroceries.filter(i => !i.is_checked);
       const checked = allGroceries.filter(i => i.is_checked);
       const includeAny = document.getElementById("include-any").checked;
-      const query = document.getElementById("regulars-search").value.trim().toLowerCase();
+      const rawQuery = document.getElementById("regulars-search").value;
+      const query = rawQuery.trim().toLowerCase();
 
+      document.getElementById("regulars-clear-btn").classList.toggle("visible", rawQuery.length > 0);
       renderStoreChips(active);
 
       const visibleActive = active.filter(i => {
