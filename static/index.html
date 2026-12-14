@@ -103,7 +103,7 @@
         <div class="card-header">
           <h3>To Buy <span id="active-count" class="count-pill">0</span></h3>
           <div class="header-actions">
-            <button id="group-mode-btn" class="secondary small" onclick="toggleGroupMode()">Sort: Aisle</button>
+            <button id="group-mode-btn" class="secondary small" onclick="toggleGroupMode()">Sort: 11→1</button>
             <button class="secondary small" onclick="openTodayModal()">Today's Shop (<span id="today-count">0</span>)</button>
           </div>
         </div>
@@ -273,10 +273,20 @@
       "Other"
     ];
 
+    const SORT_MODES = ["aisle-desc", "aisle-asc", "category"];
+    const SORT_LABELS = {
+      "aisle-desc": "Sort: 11→1",
+      "aisle-asc": "Sort: 1→11",
+      "category": "Sort: Category"
+    };
+
+    const BEFORE_AISLE_11 = ["Frozen", "Dairy & Chilled"];
+    const AFTER_AISLE_1 = ["B/WALL", "Meat & Deli", "Produce", "Bakery"];
+
     let allGroceries = [];
     let todayItems = [];
     let selectedStore = "All";
-    let groupByAisle = true;
+    let sortMode = localStorage.getItem("dragon_sort_mode") || "aisle-desc";
     let todayNewestFirst = true;
     let lastCheckedId = null;
     let toastTimer = null;
@@ -302,20 +312,29 @@
       return m ? Number(m[1]) : null;
     }
 
-    function compareGroups(a, b) {
-      const numA = extractAisleNumber(a);
-      const numB = extractAisleNumber(b);
-      if (numA !== null && numB !== null) {
-        return numA !== numB ? numA - numB : a.localeCompare(b);
+    function getGroupRank(label, descending) {
+      const num = extractAisleNumber(label);
+      if (descending) {
+        const preIdx = BEFORE_AISLE_11.indexOf(label);
+        if (preIdx !== -1) return [0, preIdx];
+        if (num !== null) return [1, -num]; // 11, 10, 9 ... 1
+        const postIdx = AFTER_AISLE_1.indexOf(label);
+        if (postIdx !== -1) return [2, postIdx];
+        const catIdx = CATEGORIES.indexOf(label);
+        return [3, catIdx !== -1 ? catIdx : 999];
+      } else {
+        if (num !== null) return [0, num]; // 1, 2, 3 ... 11
+        const catIdx = CATEGORIES.indexOf(label);
+        if (catIdx !== -1) return [1, catIdx];
+        return [2, 999];
       }
-      if (numA !== null) return -1;
-      if (numB !== null) return 1;
+    }
 
-      const idxA = CATEGORIES.indexOf(a);
-      const idxB = CATEGORIES.indexOf(b);
-      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
-      if (idxA !== -1) return 1;
-      if (idxB !== -1) return -1;
+    function compareGroups(a, b, descending) {
+      const [gA, oA] = getGroupRank(a, descending);
+      const [gB, oB] = getGroupRank(b, descending);
+      if (gA !== gB) return gA - gB;
+      if (oA !== oB) return oA - oB;
       return a.localeCompare(b);
     }
 
@@ -329,9 +348,12 @@
       document.getElementById("edit-store").innerHTML = storeOpts;
 
       const grid = document.getElementById("aisle-quick-grid");
-      grid.innerHTML = Array.from({ length: 16 }, (_, i) => i + 1)
+      const numBtns = Array.from({ length: 11 }, (_, i) => i + 1)
         .map(n => `<button type="button" class="secondary" onclick="pickQuickAisle('Aisle ${n}')">${n}</button>`)
         .join("");
+      grid.innerHTML = numBtns + `<button type="button" class="secondary" onclick="pickQuickAisle('B/WALL')">B/WALL</button>`;
+
+      document.getElementById("group-mode-btn").textContent = SORT_LABELS[sortMode] || "Sort: 11→1";
     }
 
     function showTab(tab) {
@@ -363,8 +385,10 @@
     }
 
     function toggleGroupMode() {
-      groupByAisle = !groupByAisle;
-      document.getElementById("group-mode-btn").textContent = groupByAisle ? "Sort: Aisle" : "Sort: Category";
+      const nextIdx = (SORT_MODES.indexOf(sortMode) + 1) % SORT_MODES.length;
+      sortMode = SORT_MODES[nextIdx];
+      localStorage.setItem("dragon_sort_mode", sortMode);
+      document.getElementById("group-mode-btn").textContent = SORT_LABELS[sortMode];
       renderGroceries();
     }
 
@@ -444,21 +468,23 @@
       if (visibleActive.length === 0) {
         activeBox.innerHTML = `<p class="muted">No items to buy for this filter.</p>`;
       } else {
+        const useAisles = sortMode !== "category";
+        const descending = sortMode === "aisle-desc";
         const grouped = {};
         for (const item of visibleActive) {
-          const key = groupByAisle && item.aisle && item.aisle.trim()
+          const key = useAisles && item.aisle && item.aisle.trim()
             ? item.aisle.trim()
             : (item.category || "Pantry");
           (grouped[key] ||= []).push(item);
         }
-        const orderedKeys = groupByAisle
-          ? Object.keys(grouped).sort(compareGroups)
+        const orderedKeys = useAisles
+          ? Object.keys(grouped).sort((a, b) => compareGroups(a, b, descending))
           : [
               ...CATEGORIES.filter(c => grouped[c]),
               ...Object.keys(grouped).filter(c => !CATEGORIES.includes(c)).sort()
             ];
         activeBox.innerHTML = orderedKeys.map(key => {
-          const isNumbered = groupByAisle && extractAisleNumber(key) !== null;
+          const isNumbered = useAisles && (extractAisleNumber(key) !== null || key === "B/WALL");
           return `
             <div class="aisle-header ${isNumbered ? "numbered" : ""}">
               <span>${escapeHtml(key)}</span>
