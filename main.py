@@ -16,6 +16,7 @@ from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
 
 import database
+import ecalendar
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -104,6 +105,21 @@ class GroceryUpdate(BaseModel):
 
 class AisleUpdate(BaseModel):
     aisle: Optional[str] = None
+
+
+class ECalendarCompleteRequest(BaseModel):
+    eventId: str = ""
+    taskMode: int = 0
+    routineSourceEventId: Optional[str] = None
+    routineInstanceDate: Optional[str] = None
+    routinePeriod: Optional[int] = 1
+    startDatetime: Optional[str] = None
+    version: int = 0
+    targetCompletedStatus: int
+    completeUserCalendarCategoryId: str
+    taskTimeoutPenaltyStarPercent: str = "0"
+    taskTimeoutPenaltyStarCount: str = "0"
+    taskTimeoutStatus: str = "0"
 
 
 class ChoreCreate(BaseModel):
@@ -345,7 +361,24 @@ def delete_grocery_image(item_id: int):
         return dict(updated)
 
 
-# --- CHORES & TARGET REPORTS API ---
+# --- LIVE DRAGON TOUCH (eCalendar) CHORES API ---
+@app.get("/api/ecalendar/tasks")
+def get_ecalendar_tasks(date: Optional[str] = None):
+    try:
+        return ecalendar.fetch_tasks(date)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.post("/api/ecalendar/complete")
+def complete_ecalendar_task(payload: ECalendarCompleteRequest):
+    try:
+        return ecalendar.complete_task(payload.model_dump())
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+# --- LOCAL CHORES & TARGET REPORTS API ---
 @app.get("/api/chores/overview")
 def chores_overview(days: int = 7):
     end_dt = datetime.now()
