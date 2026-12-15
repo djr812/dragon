@@ -1,4 +1,5 @@
 let cleaningTasks = [];
+let cleaningMembers = [];
 let selectedCleaningRoom = "All";
 let selectedCleaningFreq = "All";
 
@@ -21,17 +22,53 @@ function capitalize(str) {
   return str.charAt(0).toUpperCase() + str.slice(1);
 }
 
+async function ensureCleaningMembers() {
+  if (cleaningMembers.length > 0) return;
+  if (typeof ecalData !== "undefined" && Array.isArray(ecalData.members) && ecalData.members.length > 0) {
+    cleaningMembers = ecalData.members;
+    populateMemberSelect();
+    return;
+  }
+  try {
+    const res = await fetch("/api/ecalendar/tasks", { cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data.members)) {
+        cleaningMembers = data.members;
+        populateMemberSelect();
+      }
+    }
+  } catch (_) {
+    // Non-fatal: dropdown falls back to Default
+  }
+}
+
+function populateMemberSelect() {
+  const sel = document.getElementById("cl-member");
+  if (!sel) return;
+  const current = sel.value;
+  sel.innerHTML = `<option value="">Default (First Member)</option>` +
+    cleaningMembers.map(m =>
+      `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`
+    ).join("");
+  if (current) sel.value = current;
+}
+
 async function loadCleaningTasks() {
   const errBox = document.getElementById("cleaning-error");
   errBox.style.display = "none";
   document.getElementById("cleaning-list").innerHTML = `<p class="muted">Loading cleaning planner...</p>`;
 
   try {
-    const res = await fetch("/api/cleaning", { cache: "no-store" });
+    const [res] = await Promise.all([
+      fetch("/api/cleaning", { cache: "no-store" }),
+      ensureCleaningMembers()
+    ]);
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || "Failed to load cleaning tasks");
     cleaningTasks = Array.isArray(data) ? data : [];
     populateRoomDatalist();
+    populateMemberSelect();
     renderCleaningTasks();
   } catch (err) {
     errBox.textContent = `Could not load cleaning planner: ${err.message}`;
@@ -109,6 +146,9 @@ function renderCleaningTasks() {
     return;
   }
 
+  const memberMap = {};
+  for (const m of cleaningMembers) memberMap[m.id] = m;
+
   const byRoom = {};
   for (const t of visible) {
     (byRoom[t.room] ||= []).push(t);
@@ -135,6 +175,10 @@ function renderCleaningTasks() {
             const isSynced = Boolean(t.ecalendar_event_id);
             const starBadge = t.stars ? `<span class="badge star">★ ${t.stars}</span>` : "";
             const freqBadge = `<span class="badge">${escapeHtml(capitalize(t.frequency))}</span>`;
+            const assigned = t.assigned_member_id ? memberMap[t.assigned_member_id] : null;
+            const memberBadge = assigned
+              ? `<span class="badge" style="border-left:3px solid ${escapeHtml(assigned.color)}">${escapeHtml(assigned.name)}</span>`
+              : "";
             const syncBtn = isSynced
               ? `<button type="button" class="pantry-btn set" title="Synced to Dragon Touch — tap to remove from board" onclick="unsyncCleaningTask(${t.id})">✓ On Board</button>`
               : `<button type="button" class="aisle-btn" title="Push to Dragon Touch wall board" onclick="pushCleaningTask(${t.id})">↑ Board</button>`;
@@ -142,7 +186,7 @@ function renderCleaningTasks() {
             return `
               <li class="item ${isActive ? "" : "checked"}">
                 <div class="item-main" onclick="openCleaningModal(${t.id})">
-                  <span class="item-text">${escapeHtml(t.title)}${starBadge}${freqBadge}</span>
+                  <span class="item-text">${escapeHtml(t.title)}${starBadge}${freqBadge}${memberBadge}</span>
                 </div>
                 <div class="item-actions">
                   ${syncBtn}
@@ -217,6 +261,7 @@ function openCleaningModal(id = null) {
   const errBox = document.getElementById("cleaning-modal-error");
   errBox.style.display = "none";
   const delBtn = document.getElementById("cl-delete-btn");
+  populateMemberSelect();
 
   if (id) {
     const task = cleaningTasks.find(t => t.id === id);
@@ -228,6 +273,7 @@ function openCleaningModal(id = null) {
     document.getElementById("cl-title").value = task.title;
     document.getElementById("cl-freq").value = CLEANING_FREQS.includes(task.frequency) ? task.frequency : "weekly";
     document.getElementById("cl-stars").value = task.stars ?? 1;
+    document.getElementById("cl-member").value = task.assigned_member_id || "";
     document.getElementById("cl-active").checked = task.is_active === 1;
     delBtn.style.display = "inline-block";
   } else {
@@ -238,6 +284,7 @@ function openCleaningModal(id = null) {
     document.getElementById("cl-title").value = "";
     document.getElementById("cl-freq").value = selectedCleaningFreq !== "All" ? selectedCleaningFreq : "weekly";
     document.getElementById("cl-stars").value = "1";
+    document.getElementById("cl-member").value = "";
     document.getElementById("cl-active").checked = true;
     delBtn.style.display = "none";
   }
@@ -259,6 +306,7 @@ async function saveCleaningTask() {
   const title = document.getElementById("cl-title").value.trim();
   const frequency = document.getElementById("cl-freq").value;
   const stars = Math.max(0, Number(document.getElementById("cl-stars").value) || 0);
+  const assigned_member_id = document.getElementById("cl-member").value || null;
   const is_active = document.getElementById("cl-active").checked ? 1 : 0;
 
   if (!room || !title) {
@@ -274,7 +322,7 @@ async function saveCleaningTask() {
     const res = await fetch(url, {
       method,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ room, parent_task, title, frequency, stars, is_active })
+      body: JSON.stringify({ room, parent_task, title, frequency, stars, assigned_member_id, is_active })
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || "Failed to save chore");
