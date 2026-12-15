@@ -64,6 +64,22 @@ def init_db():
         if "in_pantry" not in cols:
             cursor.execute("ALTER TABLE grocery_items ADD COLUMN in_pantry INTEGER NOT NULL DEFAULT 0")
 
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS cleaning_blueprint (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                room TEXT NOT NULL,
+                parent_task TEXT NOT NULL DEFAULT '',
+                title TEXT NOT NULL,
+                frequency TEXT NOT NULL DEFAULT 'weekly',
+                stars INTEGER NOT NULL DEFAULT 1,
+                assigned_member_id TEXT DEFAULT NULL,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                ecalendar_event_id TEXT DEFAULT NULL,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+            )
+        """)
+
         conn.commit()
 
 

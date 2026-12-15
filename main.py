@@ -85,11 +85,9 @@ def _match_grocery_item(ingredient_text: str, groceries: List[Dict[str, Any]]) -
     needle = ingredient_text.strip().lower()
     if not needle:
         return None
-    # 1. Exact match first
     for g in groceries:
         if (g.get("item_name") or "").strip().lower() == needle:
             return g
-    # 2. Substring match (e.g. "2 cans crushed tomatoes" matches "Crushed Tomatoes")
     best = None
     best_len = 0
     for g in groceries:
@@ -178,6 +176,32 @@ class ShoppingAddItem(BaseModel):
 
 class ShoppingAddRequest(BaseModel):
     items: List[ShoppingAddItem]
+
+
+class CleaningTaskCreate(BaseModel):
+    room: str
+    parent_task: str = ""
+    title: str
+    frequency: str = "weekly"
+    stars: int = 1
+    assigned_member_id: Optional[str] = None
+    is_active: int = 1
+    sort_order: int = 0
+
+
+class CleaningTaskUpdate(BaseModel):
+    room: str
+    parent_task: str = ""
+    title: str
+    frequency: str = "weekly"
+    stars: int = 1
+    assigned_member_id: Optional[str] = None
+    is_active: int = 1
+    sort_order: int = 0
+
+
+class CleaningBulkImport(BaseModel):
+    tasks: List[CleaningTaskCreate]
 
 
 class ChoreCreate(BaseModel):
@@ -633,6 +657,152 @@ def remove_recipe(meal_recipe_id: str):
         return ecalendar.delete_recipe(meal_recipe_id)
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc))
+
+
+# --- CLEANING PLANNER BLUEPRINT API ---
+@app.get("/api/cleaning")
+def list_cleaning_tasks():
+    with database.get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT * FROM cleaning_blueprint
+            ORDER BY room COLLATE NOCASE ASC,
+                     parent_task COLLATE NOCASE ASC,
+                     sort_order ASC,
+                     id ASC
+            """
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+@app.post("/api/cleaning", status_code=201)
+def create_cleaning_task(payload: CleaningTaskCreate):
+    room = payload.room.strip()
+    title = payload.title.strip()
+    if not room or not title:
+        raise HTTPException(status_code=400, detail="Room and task title are required")
+    with database.get_connection() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO cleaning_blueprint
+                (room, parent_task, title, frequency, stars, assigned_member_id, is_active, sort_order)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                room,
+                payload.parent_task.strip(),
+                title,
+                payload.frequency.strip().lower() or "weekly",
+                max(0, int(payload.stars)),
+                payload.assigned_member_id,
+                1 if payload.is_active else 0,
+                int(payload.sort_order or 0),
+            ),
+        )
+        conn.commit()
+        created = conn.execute(
+            "SELECT * FROM cleaning_blueprint WHERE id = ?", (cur.lastrowid,)
+        ).fetchone()
+        return dict(created)
+
+
+@app.post("/api/cleaning/bulk", status_code=201)
+def bulk_import_cleaning_tasks(payload: CleaningBulkImport):
+    inserted = 0
+    with database.get_connection() as conn:
+        for idx, item in enumerate(payload.tasks):
+            room = item.room.strip()
+            title = item.title.strip()
+            if not room or not title:
+                continue
+            conn.execute(
+                """
+                INSERT INTO cleaning_blueprint
+                    (room, parent_task, title, frequency, stars, assigned_member_id, is_active, sort_order)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    room,
+                    item.parent_task.strip(),
+                    title,
+                    item.frequency.strip().lower() or "weekly",
+                    max(0, int(item.stars)),
+                    item.assigned_member_id,
+                    1 if item.is_active else 0,
+                    int(item.sort_order or idx),
+                ),
+            )
+            inserted += 1
+        conn.commit()
+    return {"inserted": inserted}
+
+
+@app.put("/api/cleaning/{task_id}")
+def update_cleaning_task(task_id: int, payload: CleaningTaskUpdate):
+    room = payload.room.strip()
+    title = payload.title.strip()
+    if not room or not title:
+        raise HTTPException(status_code=400, detail="Room and task title are required")
+    with database.get_connection() as conn:
+        existing = conn.execute(
+            "SELECT * FROM cleaning_blueprint WHERE id = ?", (task_id,)
+        ).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Cleaning task not found")
+        conn.execute(
+            """
+            UPDATE cleaning_blueprint
+            SET room = ?, parent_task = ?, title = ?, frequency = ?,
+                stars = ?, assigned_member_id = ?, is_active = ?, sort_order = ?
+            WHERE id = ?
+            """,
+            (
+                room,
+                payload.parent_task.strip(),
+                title,
+                payload.frequency.strip().lower() or "weekly",
+                max(0, int(payload.stars)),
+                payload.assigned_member_id,
+                1 if payload.is_active else 0,
+                int(payload.sort_order or 0),
+                task_id,
+            ),
+        )
+        conn.commit()
+        updated = conn.execute(
+            "SELECT * FROM cleaning_blueprint WHERE id = ?", (task_id,)
+        ).fetchone()
+        return dict(updated)
+
+
+@app.patch("/api/cleaning/{task_id}/toggle")
+def toggle_cleaning_task(task_id: int):
+    with database.get_connection() as conn:
+        existing = conn.execute(
+            "SELECT * FROM cleaning_blueprint WHERE id = ?", (task_id,)
+        ).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Cleaning task not found")
+        new_val = 0 if existing["is_active"] else 1
+        conn.execute(
+            "UPDATE cleaning_blueprint SET is_active = ? WHERE id = ?",
+            (new_val, task_id),
+        )
+        conn.commit()
+        updated = conn.execute(
+            "SELECT * FROM cleaning_blueprint WHERE id = ?", (task_id,)
+        ).fetchone()
+        return dict(updated)
+
+
+@app.delete("/api/cleaning/{task_id}")
+def delete_cleaning_task(task_id: int):
+    with database.get_connection() as conn:
+        cur = conn.execute("DELETE FROM cleaning_blueprint WHERE id = ?", (task_id,))
+        conn.commit()
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Cleaning task not found")
+        return {"deleted": task_id}
 
 
 # --- LOCAL CHORES & TARGET REPORTS API ---
