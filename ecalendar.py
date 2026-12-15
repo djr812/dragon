@@ -9,6 +9,7 @@ load_dotenv()
 
 API_BASE = "https://api.cd.myecalendar.com"
 DEFAULT_DEVICE_ID = "2073209313798471681"
+DEFAULT_MEAL_CATEGORY_ID = "2073209700160679940"
 DEFAULT_CATEGORY_IDS = [
     "2073209315899817986",
     "2073609089698316289",
@@ -39,6 +40,13 @@ def _get_headers() -> Dict[str, str]:
 
 def _get_device_id() -> str:
     return os.getenv("ECALENDAR_DEVICE_ID", DEFAULT_DEVICE_ID).strip() or DEFAULT_DEVICE_ID
+
+
+def _get_meal_category_id() -> str:
+    return (
+        os.getenv("ECALENDAR_MEAL_CATEGORY_ID", DEFAULT_MEAL_CATEGORY_ID).strip()
+        or DEFAULT_MEAL_CATEGORY_ID
+    )
 
 
 def _get_category_ids() -> List[str]:
@@ -206,3 +214,175 @@ def complete_task(payload: Dict[str, Any]) -> Dict[str, Any]:
         raise RuntimeError(body.get("msg") or f"eCalendar complete error (code {body.get('code')})")
 
     return body
+
+
+# --- MEALS & RECIPES ---
+
+def fetch_meal_categories() -> Any:
+    params = {
+        "deviceId": _get_device_id(),
+        "isFilterHidden": 1,
+    }
+    with httpx.Client(timeout=15) as client:
+        res = client.get(f"{API_BASE}/app/mealCategory", headers=_get_headers(), params=params)
+        res.raise_for_status()
+        body = res.json()
+
+    if body.get("code") != 200:
+        raise RuntimeError(body.get("msg") or f"mealCategory error (code {body.get('code')})")
+    return body.get("data") or []
+
+
+def fetch_meal_plans(start_date: Optional[str] = None, end_date: Optional[str] = None) -> Any:
+    if not start_date:
+        start_dt = _brisbane_now()
+        start_date = start_dt.strftime("%Y-%m-%d")
+    else:
+        start_dt = datetime.strptime(start_date, "%Y-%m-%d")
+
+    if not end_date:
+        end_date = (start_dt + timedelta(days=6)).strftime("%Y-%m-%d")
+
+    payload = {
+        "deviceId": _get_device_id(),
+        "mealCategoryId": _get_meal_category_id(),
+        "startDate": start_date,
+        "endDate": end_date,
+        "zone": 10,
+    }
+    with httpx.Client(timeout=15) as client:
+        res = client.post(f"{API_BASE}/app/mealPlan/list", headers=_get_headers(), json=payload)
+        res.raise_for_status()
+        body = res.json()
+
+    if body.get("code") != 200:
+        raise RuntimeError(body.get("msg") or f"mealPlan/list error (code {body.get('code')})")
+    return body.get("data") or []
+
+
+def add_meal_plan(
+    date_str: str,
+    recipe_name: str,
+    meal_category_id: Optional[str] = None,
+    meal_recipe_id: Optional[str] = None,
+    meal_remark: str = "",
+) -> Any:
+    payload: Dict[str, Any] = {
+        "deviceId": _get_device_id(),
+        "mealCategoryId": meal_category_id or _get_meal_category_id(),
+        "mealDateTime": f"{date_str} 23:59:59",
+        "recipeName": recipe_name.strip(),
+        "mealRemark": meal_remark.strip(),
+        "isRecurring": 0,
+        "zone": 10,
+        "addZone": 10,
+    }
+    if meal_recipe_id:
+        payload["mealRecipeId"] = str(meal_recipe_id)
+
+    with httpx.Client(timeout=15) as client:
+        res = client.post(f"{API_BASE}/app/mealPlan", headers=_get_headers(), json=payload)
+        res.raise_for_status()
+        body = res.json()
+
+    if body.get("code") != 200:
+        raise RuntimeError(body.get("msg") or f"mealPlan add error (code {body.get('code')})")
+    return body.get("data")
+
+
+def delete_meal_plan(meal_plan_id: str, delete_method: int = 0) -> Any:
+    payload = {
+        "deviceId": _get_device_id(),
+        "mealPlanId": str(meal_plan_id),
+        "deleteMethod": delete_method,
+    }
+    with httpx.Client(timeout=15) as client:
+        res = client.post(f"{API_BASE}/app/mealPlan/delete", headers=_get_headers(), json=payload)
+        res.raise_for_status()
+        body = res.json()
+
+    if body.get("code") != 200:
+        raise RuntimeError(body.get("msg") or f"mealPlan delete error (code {body.get('code')})")
+    return body.get("data")
+
+
+def fetch_recipes() -> Any:
+    payload = {
+        "deviceId": _get_device_id(),
+    }
+    with httpx.Client(timeout=15) as client:
+        res = client.post(f"{API_BASE}/app/v2/recipe/groupedList", headers=_get_headers(), json=payload)
+        res.raise_for_status()
+        body = res.json()
+
+    if body.get("code") != 200:
+        raise RuntimeError(body.get("msg") or f"recipe/groupedList error (code {body.get('code')})")
+    return body.get("data") or []
+
+
+def fetch_recipe_detail(meal_recipe_id: str) -> Any:
+    params = {
+        "deviceId": _get_device_id(),
+        "mealRecipeId": str(meal_recipe_id),
+    }
+    with httpx.Client(timeout=15) as client:
+        res = client.get(f"{API_BASE}/app/v2/recipe/detail", headers=_get_headers(), params=params)
+        res.raise_for_status()
+        body = res.json()
+
+    if body.get("code") != 200:
+        raise RuntimeError(body.get("msg") or f"recipe/detail error (code {body.get('code')})")
+    return body.get("data")
+
+
+def save_recipe(
+    recipe_name: str,
+    recipe_desc: str = "",
+    servings: int = 4,
+    ingredients: Optional[List[Dict[str, Any]]] = None,
+    steps: Optional[List[Dict[str, Any]]] = None,
+    meal_recipe_id: Optional[str] = None,
+    version: Optional[int] = None,
+) -> Any:
+    payload: Dict[str, Any] = {
+        "deviceId": _get_device_id(),
+        "recipeName": recipe_name.strip(),
+        "recipeDesc": recipe_desc.strip(),
+        "servings": int(servings or 1),
+        "sourceType": "custom",
+        "ingredients": ingredients or [],
+        "steps": steps or [],
+    }
+    if meal_recipe_id:
+        payload["mealRecipeId"] = str(meal_recipe_id)
+        endpoint = f"{API_BASE}/app/v2/recipe/edit"
+    else:
+        endpoint = f"{API_BASE}/app/v2/recipe"
+
+    if version is not None:
+        payload["version"] = int(version)
+
+    with httpx.Client(timeout=15) as client:
+        res = client.post(endpoint, headers=_get_headers(), json=payload)
+        res.raise_for_status()
+        body = res.json()
+
+    if body.get("code") != 200:
+        raise RuntimeError(body.get("msg") or f"recipe save error (code {body.get('code')})")
+    return body.get("data")
+
+
+def delete_recipe(meal_recipe_id: str, delete_option: int = 0) -> Any:
+    payload = {
+        "deviceId": _get_device_id(),
+        "mealRecipeId": str(meal_recipe_id),
+        "deleteOption": delete_option,
+    }
+    with httpx.Client(timeout=15) as client:
+        res = client.post(f"{API_BASE}/app/v2/recipe/delete", headers=_get_headers(), json=payload)
+        res.raise_for_status()
+        body = res.json()
+
+    if body.get("code") != 200:
+        raise RuntimeError(body.get("msg") or f"recipe delete error (code {body.get('code')})")
+    return body.get("data")

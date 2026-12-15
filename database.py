@@ -52,11 +52,17 @@ def init_db():
                 aisle TEXT DEFAULT NULL,
                 quantity TEXT NOT NULL DEFAULT '1',
                 is_checked INTEGER NOT NULL DEFAULT 0,
+                in_pantry INTEGER NOT NULL DEFAULT 0,
                 checked_at TEXT DEFAULT NULL,
                 image_path TEXT DEFAULT NULL,
                 added_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
             )
         """)
+
+        # Safe migration for existing databases missing in_pantry
+        cols = {row["name"] for row in cursor.execute("PRAGMA table_info(grocery_items)").fetchall()}
+        if "in_pantry" not in cols:
+            cursor.execute("ALTER TABLE grocery_items ADD COLUMN in_pantry INTEGER NOT NULL DEFAULT 0")
 
         conn.commit()
 

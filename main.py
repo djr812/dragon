@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, timedelta
 from io import BytesIO
 from pathlib import Path
-from typing import Optional
+from typing import Any, Dict, List, Optional
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile
@@ -70,6 +70,37 @@ def normalize_aisle(value: Optional[str]) -> Optional[str]:
     return cleaned
 
 
+def _format_ingredient_text(ing: Any) -> str:
+    if isinstance(ing, str):
+        return ing.strip()
+    if not isinstance(ing, dict):
+        return ""
+    qty = str(ing.get("dosage") or ing.get("quantity") or ing.get("amount") or "").strip()
+    unit = str(ing.get("unit") or "").strip()
+    name = str(ing.get("name") or ing.get("ingredientName") or ing.get("content") or "").strip()
+    return " ".join(p for p in (qty, unit, name) if p).strip()
+
+
+def _match_grocery_item(ingredient_text: str, groceries: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    needle = ingredient_text.strip().lower()
+    if not needle:
+        return None
+    # 1. Exact match first
+    for g in groceries:
+        if (g.get("item_name") or "").strip().lower() == needle:
+            return g
+    # 2. Substring match (e.g. "2 cans crushed tomatoes" matches "Crushed Tomatoes")
+    best = None
+    best_len = 0
+    for g in groceries:
+        gname = (g.get("item_name") or "").strip().lower()
+        if len(gname) >= 3 and (gname in needle or needle in gname):
+            if len(gname) > best_len:
+                best = g
+                best_len = len(gname)
+    return best
+
+
 @app.middleware("http")
 async def require_login_middleware(request: Request, call_next):
     path = request.url.path
@@ -120,6 +151,33 @@ class ECalendarCompleteRequest(BaseModel):
     taskTimeoutPenaltyStarPercent: str = "0"
     taskTimeoutPenaltyStarCount: str = "0"
     taskTimeoutStatus: str = "0"
+
+
+class MealPlanCreate(BaseModel):
+    date: str
+    recipeName: str
+    mealCategoryId: Optional[str] = None
+    mealRecipeId: Optional[str] = None
+    mealRemark: str = ""
+
+
+class RecipeSave(BaseModel):
+    recipeName: str
+    recipeDesc: str = ""
+    servings: int = 4
+    ingredients: List[Dict[str, Any]] = []
+    steps: List[Dict[str, Any]] = []
+    mealRecipeId: Optional[str] = None
+    version: Optional[int] = None
+
+
+class ShoppingAddItem(BaseModel):
+    item_name: str
+    matched_grocery_id: Optional[int] = None
+
+
+class ShoppingAddRequest(BaseModel):
+    items: List[ShoppingAddItem]
 
 
 class ChoreCreate(BaseModel):
@@ -290,9 +348,29 @@ def toggle_grocery(item_id: int):
             )
         else:
             conn.execute(
-                "UPDATE grocery_items SET is_checked = 0, checked_at = NULL WHERE id = ?",
+                "UPDATE grocery_items SET is_checked = 0, in_pantry = 0, checked_at = NULL WHERE id = ?",
                 (item_id,),
             )
+        conn.commit()
+        updated = conn.execute(
+            "SELECT * FROM grocery_items WHERE id = ?", (item_id,)
+        ).fetchone()
+        return dict(updated)
+
+
+@app.patch("/api/groceries/{item_id}/pantry")
+def toggle_grocery_pantry(item_id: int):
+    with database.get_connection() as conn:
+        existing = conn.execute(
+            "SELECT * FROM grocery_items WHERE id = ?", (item_id,)
+        ).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Grocery item not found")
+        new_val = 0 if existing["in_pantry"] else 1
+        conn.execute(
+            "UPDATE grocery_items SET in_pantry = ? WHERE id = ?",
+            (new_val, item_id),
+        )
         conn.commit()
         updated = conn.execute(
             "SELECT * FROM grocery_items WHERE id = ?", (item_id,)
@@ -374,6 +452,185 @@ def get_ecalendar_tasks(date: Optional[str] = None):
 def complete_ecalendar_task(payload: ECalendarCompleteRequest):
     try:
         return ecalendar.complete_task(payload.model_dump())
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+# --- LIVE DRAGON TOUCH MEALS & RECIPES API ---
+@app.get("/api/meals/categories")
+def get_meal_categories():
+    try:
+        return ecalendar.fetch_meal_categories()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.get("/api/meals/plans")
+def get_meal_plans(start_date: Optional[str] = None, end_date: Optional[str] = None):
+    try:
+        return ecalendar.fetch_meal_plans(start_date, end_date)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.post("/api/meals/plans", status_code=201)
+def create_meal_plan(payload: MealPlanCreate):
+    if not payload.recipeName.strip():
+        raise HTTPException(status_code=400, detail="Meal name is required")
+    try:
+        return ecalendar.add_meal_plan(
+            date_str=payload.date,
+            recipe_name=payload.recipeName,
+            meal_category_id=payload.mealCategoryId,
+            meal_recipe_id=payload.mealRecipeId,
+            meal_remark=payload.mealRemark,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.delete("/api/meals/plans/{meal_plan_id}")
+def remove_meal_plan(meal_plan_id: str):
+    try:
+        return ecalendar.delete_meal_plan(meal_plan_id)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.get("/api/meals/shopping-preview")
+def preview_weekly_shopping(start_date: Optional[str] = None, end_date: Optional[str] = None):
+    try:
+        plans = ecalendar.fetch_meal_plans(start_date, end_date)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+    with database.get_connection() as conn:
+        groceries = [dict(r) for r in conn.execute("SELECT * FROM grocery_items").fetchall()]
+
+    recipe_cache: Dict[str, Any] = {}
+    meals_summary: List[Dict[str, Any]] = []
+    items_by_key: Dict[str, Dict[str, Any]] = {}
+
+    for p in plans:
+        meal_name = (p.get("recipeName") or "Untitled Meal").strip()
+        rid = p.get("mealRecipeId")
+        ing_count = 0
+
+        if rid:
+            rid_str = str(rid)
+            if rid_str not in recipe_cache:
+                try:
+                    recipe_cache[rid_str] = ecalendar.fetch_recipe_detail(rid_str) or {}
+                except Exception:
+                    recipe_cache[rid_str] = {}
+            detail = recipe_cache[rid_str]
+            raw_ings = detail.get("ingredients") or []
+            for ing in raw_ings:
+                text = _format_ingredient_text(ing)
+                if not text:
+                    continue
+                ing_count += 1
+                key = text.lower()
+                if key not in items_by_key:
+                    matched = _match_grocery_item(text, groceries)
+                    if matched and matched.get("in_pantry") == 1:
+                        status = "in_pantry"
+                    elif matched and matched.get("is_checked") == 0:
+                        status = "already_on_list"
+                    else:
+                        status = "need_to_buy"
+                    items_by_key[key] = {
+                        "ingredient": text,
+                        "meals": [meal_name],
+                        "status": status,
+                        "matched_grocery_id": matched["id"] if matched else None,
+                        "matched_grocery_name": matched["item_name"] if matched else None,
+                    }
+                else:
+                    if meal_name not in items_by_key[key]["meals"]:
+                        items_by_key[key]["meals"].append(meal_name)
+
+        meals_summary.append({
+            "date": (p.get("mealDateTime") or "")[:10],
+            "mealName": meal_name,
+            "hasRecipe": bool(rid),
+            "ingredientCount": ing_count,
+        })
+
+    return {
+        "meals": meals_summary,
+        "items": list(items_by_key.values()),
+    }
+
+
+@app.post("/api/meals/shopping-add")
+def add_weekly_shopping(payload: ShoppingAddRequest):
+    added = 0
+    reactivated = 0
+    with database.get_connection() as conn:
+        for entry in payload.items:
+            name = entry.item_name.strip()
+            if not name:
+                continue
+            if entry.matched_grocery_id:
+                existing = conn.execute(
+                    "SELECT * FROM grocery_items WHERE id = ?",
+                    (entry.matched_grocery_id,),
+                ).fetchone()
+                if existing:
+                    conn.execute(
+                        "UPDATE grocery_items SET is_checked = 0, in_pantry = 0, checked_at = NULL WHERE id = ?",
+                        (entry.matched_grocery_id,),
+                    )
+                    reactivated += 1
+                    continue
+            conn.execute(
+                "INSERT INTO grocery_items (item_name, category, store, quantity, is_checked, in_pantry) VALUES (?, 'Pantry', 'Woolworths', '1', 0, 0)",
+                (name,),
+            )
+            added += 1
+        conn.commit()
+    return {"added": added, "reactivated": reactivated}
+
+
+@app.get("/api/recipes")
+def get_recipes():
+    try:
+        return ecalendar.fetch_recipes()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.get("/api/recipes/{meal_recipe_id}")
+def get_recipe_detail(meal_recipe_id: str):
+    try:
+        return ecalendar.fetch_recipe_detail(meal_recipe_id)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.post("/api/recipes", status_code=201)
+def create_or_update_recipe(payload: RecipeSave):
+    if not payload.recipeName.strip():
+        raise HTTPException(status_code=400, detail="Recipe name is required")
+    try:
+        return ecalendar.save_recipe(
+            recipe_name=payload.recipeName,
+            recipe_desc=payload.recipeDesc,
+            servings=payload.servings,
+            ingredients=payload.ingredients,
+            steps=payload.steps,
+            meal_recipe_id=payload.mealRecipeId,
+            version=payload.version,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.delete("/api/recipes/{meal_recipe_id}")
+def remove_recipe(meal_recipe_id: str):
+    try:
+        return ecalendar.delete_recipe(meal_recipe_id)
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc))
 

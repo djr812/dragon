@@ -10,7 +10,7 @@
     * { box-sizing: border-box; }
     body { font-family: system-ui, sans-serif; margin: 0; background: #111827; color: #f9fafb; }
     header { background: #1f2937; padding: 0.9rem 1rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-    nav { display: flex; gap: 0.4rem; }
+    nav { display: flex; gap: 0.4rem; flex-wrap: wrap; }
     nav button { background: #374151; color: #fff; border: 0; padding: 0.5rem 0.85rem; border-radius: 6px; cursor: pointer; font-size: 0.9rem; }
     nav button.active { background: #2563eb; }
     main { max-width: 760px; margin: 1rem auto; padding: 0 1rem 4.5rem; }
@@ -21,7 +21,8 @@
     .card > h3 { margin-top: 0; margin-bottom: 0.75rem; display: flex; justify-content: space-between; align-items: center; }
     .count-pill { font-size: 0.8rem; background: #374151; color: #d1d5db; padding: 0.15rem 0.55rem; border-radius: 999px; font-weight: 500; }
     .row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.65rem; }
-    input, select, button { padding: 0.55rem 0.75rem; border-radius: 6px; border: 1px solid #4b5563; background: #111827; color: #f9fafb; font-size: 0.95rem; }
+    input, select, textarea, button { padding: 0.55rem 0.75rem; border-radius: 6px; border: 1px solid #4b5563; background: #111827; color: #f9fafb; font-size: 0.95rem; font-family: inherit; }
+    textarea { width: 100%; resize: vertical; }
     .search-wrap { position: relative; width: 100%; }
     .search-wrap input { width: 100%; padding-right: 2.5rem; }
     .search-clear { position: absolute; right: 0.4rem; top: 50%; transform: translateY(-50%); background: #374151; border: 0; color: #f9fafb; width: 1.7rem; height: 1.7rem; border-radius: 999px; padding: 0; font-size: 0.85rem; line-height: 1; cursor: pointer; display: none; align-items: center; justify-content: center; }
@@ -31,8 +32,8 @@
     button.danger { background: #b91c1c; border-color: #b91c1c; cursor: pointer; }
     button.small { padding: 0.32rem 0.6rem; font-size: 0.82rem; }
     button.icon-btn { background: transparent; border: 1px solid #374151; padding: 0.25rem 0.5rem; font-size: 0.85rem; cursor: pointer; border-radius: 6px; }
-    button.aisle-btn { background: #111827; border: 1px dashed #4b5563; color: #9ca3af; padding: 0.2rem 0.48rem; font-size: 0.75rem; cursor: pointer; border-radius: 999px; }
-    button.aisle-btn.set { border-style: solid; border-color: #065f46; background: #064e3b; color: #a7f3d0; }
+    button.aisle-btn, button.pantry-btn { background: #111827; border: 1px dashed #4b5563; color: #9ca3af; padding: 0.2rem 0.48rem; font-size: 0.75rem; cursor: pointer; border-radius: 999px; }
+    button.aisle-btn.set, button.pantry-btn.set { border-style: solid; border-color: #065f46; background: #064e3b; color: #a7f3d0; }
     .chip-bar { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.65rem; }
     .chip { background: #111827; color: #d1d5db; border: 1px solid #4b5563; border-radius: 999px; padding: 0.3rem 0.7rem; font-size: 0.82rem; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem; }
     .chip.active { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 600; }
@@ -57,6 +58,8 @@
     .badge { font-size: 0.72rem; background: #374151; color: #d1d5db; padding: 0.15rem 0.45rem; border-radius: 999px; margin-left: 0.35rem; }
     .badge.store { background: #1e3a5f; color: #bfdbfe; }
     .badge.star { background: #78350f; color: #fde68a; }
+    .badge.pantry { background: #064e3b; color: #a7f3d0; }
+    .badge.onlist { background: #1e3a8a; color: #bfdbfe; }
     .order-num { font-size: 0.8rem; color: #9ca3af; width: 2rem; flex-shrink: 0; }
     .time-label { font-size: 0.78rem; color: #9ca3af; margin-top: 0.1rem; }
     .muted { color: #9ca3af; font-size: 0.9rem; }
@@ -65,14 +68,28 @@
     .bar-fill { background: #10b981; height: 100%; }
     a.pdf-link { color: #93c5fd; font-size: 0.9rem; }
 
+    /* Weekly Meal Planner */
+    .meal-day { border: 1px solid #374151; border-radius: 8px; padding: 0.75rem; margin-bottom: 0.65rem; background: #111827; }
+    .meal-day.today { border-color: #2563eb; }
+    .meal-day-header { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.45rem; }
+    .meal-day-title { font-weight: 600; font-size: 0.95rem; display: flex; align-items: center; gap: 0.45rem; }
+    .today-tag { font-size: 0.7rem; background: #2563eb; color: #fff; padding: 0.1rem 0.45rem; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .meal-entry { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.45rem 0.6rem; border-radius: 6px; background: #1f2937; margin-top: 0.4rem; }
+    .meal-entry-info { min-width: 0; flex: 1; }
+    .meal-entry-info.clickable { cursor: pointer; }
+    .meal-entry-name { font-weight: 500; display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+    .shop-gen-row { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.55rem 0.25rem; border-bottom: 1px solid #2d3748; cursor: pointer; }
+    .shop-gen-row:last-child { border-bottom: 0; }
+    .shop-gen-row input { width: auto; margin-top: 0.2rem; }
+
     /* Modals */
     .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75); display: none; align-items: center; justify-content: center; padding: 1rem; z-index: 50; }
     .modal-backdrop.open { display: flex; }
-    .modal { background: #1f2937; border-radius: 12px; padding: 1.25rem; width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto; }
+    .modal { background: #1f2937; border-radius: 12px; padding: 1.25rem; width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; }
     .modal h3 { margin-top: 0; }
     .field { margin-bottom: 0.75rem; }
     .field label { display: block; font-size: 0.85rem; color: #d1d5db; margin-bottom: 0.25rem; }
-    .field input, .field select { width: 100%; }
+    .field input, .field select, .field textarea { width: 100%; }
     .preview-img { width: 100%; max-height: 220px; object-fit: contain; border-radius: 8px; background: #111827; margin-bottom: 0.5rem; }
     .lightbox-img { max-width: 95vw; max-height: 85vh; border-radius: 10px; }
 
@@ -87,6 +104,7 @@
     <nav>
       <button id="tab-groceries" class="active" onclick="showTab('groceries')">Groceries</button>
       <button id="tab-chores" onclick="showTab('chores')">Chores &amp; Targets</button>
+      <button id="tab-meals" onclick="showTab('meals')">Meals</button>
       <button onclick="logout()" style="background:#7f1d1d">Logout</button>
     </nav>
   </header>
@@ -160,7 +178,122 @@
         <div id="chore-summaries"></div>
       </div>
     </section>
+
+    <section id="view-meals" style="display:none">
+      <div class="card">
+        <div class="card-header">
+          <h3>Weekly Meal Plan</h3>
+          <div class="header-actions">
+            <button class="secondary small" onclick="shiftMealWeek(-7)">←</button>
+            <button id="meal-week-label" class="secondary small" onclick="resetMealWeek()">This Week</button>
+            <button class="secondary small" onclick="shiftMealWeek(7)">→</button>
+            <button class="secondary small" onclick="openShoppingGenModal()">🛒 Shopping List</button>
+            <button class="primary small" onclick="loadMealsTab()">Refresh</button>
+          </div>
+        </div>
+        <div id="meals-error" class="error-banner" style="display:none"></div>
+        <div id="meal-week-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>Saved Recipes <span id="recipes-count" class="count-pill">0</span></h3>
+          <button type="button" class="primary small" onclick="openRecipeModal()">+ New Recipe</button>
+        </div>
+        <div class="row">
+          <div class="search-wrap">
+            <input id="recipes-search" placeholder="Search saved recipes..." oninput="renderRecipesList()" />
+            <button id="recipes-clear-btn" type="button" class="search-clear" title="Clear search" aria-label="Clear search" onclick="clearRecipeSearch()">✕</button>
+          </div>
+        </div>
+        <ul id="recipes-list"></ul>
+      </div>
+    </section>
   </main>
+
+  <!-- Weekly Shopping List Generator Modal -->
+  <div id="shopping-gen-modal" class="modal-backdrop" onclick="if(event.target===this) closeShoppingGenModal()">
+    <div class="modal">
+      <h3>Weekly Shopping List</h3>
+      <div id="shop-gen-subtitle" class="muted" style="margin-bottom:0.75rem"></div>
+      <div id="shop-gen-error" class="error-banner" style="display:none"></div>
+      <div id="shop-gen-body"></div>
+      <div class="row" style="justify-content:flex-end;margin-top:1rem;margin-bottom:0">
+        <button type="button" class="secondary" onclick="closeShoppingGenModal()">Cancel</button>
+        <button id="shop-gen-add-btn" type="button" class="primary" onclick="submitShoppingGen()">Add Selected to To Buy</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Meal Plan Modal -->
+  <div id="meal-plan-modal" class="modal-backdrop" onclick="if(event.target===this) closeMealPlanModal()">
+    <div class="modal">
+      <h3>Plan a Meal</h3>
+      <div class="field">
+        <label for="mp-date">Date</label>
+        <input id="mp-date" type="date" />
+      </div>
+      <div class="field">
+        <label for="mp-category">Meal Slot</label>
+        <select id="mp-category"></select>
+      </div>
+      <div class="field">
+        <label for="mp-recipe-pick">Pick a Saved Recipe (optional)</label>
+        <select id="mp-recipe-pick" onchange="onRecipePickChange()"></select>
+      </div>
+      <div class="field">
+        <label for="mp-name">Meal Name</label>
+        <input id="mp-name" placeholder="e.g. Fajitas, Roast Beef, Takeaway" onkeydown="if(event.key==='Enter') saveMealPlan()" />
+      </div>
+      <div class="field">
+        <label for="mp-remark">Note / Prep Reminder (optional)</label>
+        <input id="mp-remark" placeholder="e.g. Defrost chicken in morning" onkeydown="if(event.key==='Enter') saveMealPlan()" />
+      </div>
+      <div class="row" style="justify-content:flex-end;margin-top:1rem;margin-bottom:0">
+        <button type="button" class="secondary" onclick="closeMealPlanModal()">Cancel</button>
+        <button type="button" class="primary" onclick="saveMealPlan()">Save to Board</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recipe Create / Edit Modal -->
+  <div id="recipe-modal" class="modal-backdrop" onclick="if(event.target===this) closeRecipeModal()">
+    <div class="modal">
+      <h3 id="recipe-modal-title">New Recipe</h3>
+      <div id="recipe-modal-error" class="error-banner" style="display:none"></div>
+      <input type="hidden" id="rec-id" />
+      <input type="hidden" id="rec-version" />
+      <div class="row">
+        <div class="field" style="flex:1;margin-bottom:0">
+          <label for="rec-name">Recipe Name</label>
+          <input id="rec-name" placeholder="e.g. Slow-Cooked Beef Ragu" />
+        </div>
+        <div class="field" style="width:90px;margin-bottom:0">
+          <label for="rec-servings">Servings</label>
+          <input id="rec-servings" type="number" min="1" value="4" />
+        </div>
+      </div>
+      <div class="field" style="margin-top:0.75rem">
+        <label for="rec-desc">Notes / Description (optional)</label>
+        <textarea id="rec-desc" rows="2" placeholder="Short notes or cook time..."></textarea>
+      </div>
+      <div class="field">
+        <label for="rec-ingredients">Ingredients (one per line)</label>
+        <textarea id="rec-ingredients" rows="5" placeholder="1kg beef topside&#10;2 cans crushed tomatoes&#10;1 brown onion"></textarea>
+      </div>
+      <div class="field">
+        <label for="rec-steps">Method / Steps (one per line)</label>
+        <textarea id="rec-steps" rows="5" placeholder="Brown the beef in olive oil.&#10;Add onion and garlic and soften.&#10;Simmer covered for 3 hours."></textarea>
+      </div>
+      <div class="row" style="justify-content:space-between;margin-top:1rem;margin-bottom:0">
+        <button id="rec-delete-btn" type="button" class="danger small" style="display:none" onclick="deleteRecipe()">Delete</button>
+        <div style="display:flex;gap:0.5rem;margin-left:auto">
+          <button type="button" class="secondary" onclick="closeRecipeModal()">Cancel</button>
+          <button id="rec-save-btn" type="button" class="primary" onclick="saveRecipe()">Save Recipe</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Quick Aisle Picker Modal -->
   <div id="aisle-modal" class="modal-backdrop" onclick="if(event.target===this) closeAisleModal()">
@@ -250,7 +383,7 @@
   <!-- Quick Undo Toast -->
   <div id="undo-toast" class="toast">
     <span id="undo-toast-text"></span>
-    <button type="button" class="primary small" onclick="undoLastCheck()">Undo</button>
+    <button id="undo-toast-btn" type="button" class="primary small" onclick="undoLastCheck()">Undo</button>
   </div>
 
   <script>
@@ -294,10 +427,17 @@
     let lastCheckedId = null;
     let toastTimer = null;
 
-    // Live Dragon Touch (eCalendar) state
+    // Live Dragon Touch (eCalendar) Chores state
     let ecalData = { date: "", members: [], tasks: [] };
     let selectedMemberId = "All";
     let choreDateOffset = 0;
+
+    // Live Dragon Touch Meals & Recipes state
+    let mealWeekOffset = 0;
+    let mealCategories = [];
+    let mealPlans = [];
+    let savedRecipes = [];
+    let shoppingPreviewItems = [];
 
     function escapeHtml(str) {
       return String(str)
@@ -322,6 +462,12 @@
       const m = String(d.getMonth() + 1).padStart(2, "0");
       const day = String(d.getDate()).padStart(2, "0");
       return `${y}-${m}-${day}`;
+    }
+
+    function formatDayHeading(dateStr) {
+      const [y, m, d] = dateStr.split("-").map(Number);
+      const dt = new Date(y, m - 1, d);
+      return dt.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
     }
 
     function extractAisleNumber(label) {
@@ -376,13 +522,27 @@
     function showTab(tab) {
       document.getElementById("view-groceries").style.display = tab === "groceries" ? "block" : "none";
       document.getElementById("view-chores").style.display = tab === "chores" ? "block" : "none";
+      document.getElementById("view-meals").style.display = tab === "meals" ? "block" : "none";
       document.getElementById("tab-groceries").classList.toggle("active", tab === "groceries");
       document.getElementById("tab-chores").classList.toggle("active", tab === "chores");
+      document.getElementById("tab-meals").classList.toggle("active", tab === "meals");
       if (tab === "groceries") loadGroceries();
       if (tab === "chores") {
         loadECalendarChores();
         loadLocalChoreReports();
       }
+      if (tab === "meals") {
+        loadMealsTab();
+      }
+    }
+
+    function showToast(text, showUndoBtn = false) {
+      document.getElementById("undo-toast-text").textContent = text;
+      document.getElementById("undo-toast-btn").style.display = showUndoBtn ? "inline-block" : "none";
+      const toast = document.getElementById("undo-toast");
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("show"), 4000);
     }
 
     // --- GROCERIES ---
@@ -453,7 +613,7 @@
       const aisleLabel = item.aisle ? item.aisle : "+ Aisle";
       const aisleBtn = !item.is_checked
         ? `<button type="button" class="aisle-btn ${item.aisle ? "set" : ""}" onclick="openAisleModal(${item.id})">${escapeHtml(aisleLabel)}</button>`
-        : (item.aisle ? `<span class="badge">${escapeHtml(item.aisle)}</span>` : "");
+        : `<button type="button" class="pantry-btn ${item.in_pantry ? "set" : ""}" title="Toggle In Pantry" onclick="togglePantry(${item.id})">${item.in_pantry ? "✓ Pantry" : "+ Pantry"}</button>`;
       const photoBtn = item.image_path
         ? `<button type="button" class="icon-btn" title="View photo" onclick="openPhotoModal(${item.id})">📷</button>`
         : "";
@@ -539,6 +699,11 @@
         : `<li class="muted" style="padding:0.5rem 0">No matching regulars found.</li>`;
     }
 
+    async function togglePantry(id) {
+      await fetch(`/api/groceries/${id}/pantry`, { method: "PATCH" });
+      loadGroceries();
+    }
+
     function openAisleModal(id) {
       const item = allGroceries.find(i => i.id === id);
       if (!item) return;
@@ -566,11 +731,7 @@
 
     function showUndoToast(item) {
       lastCheckedId = item.id;
-      document.getElementById("undo-toast-text").textContent = `Ticked off "${item.item_name}"`;
-      const toast = document.getElementById("undo-toast");
-      toast.classList.add("show");
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toast.classList.remove("show"), 4000);
+      showToast(`Ticked off "${item.item_name}"`, true);
     }
 
     async function undoLastCheck() {
@@ -896,6 +1057,507 @@
           </div>
         `;
       }).join("");
+    }
+
+    // --- LIVE DRAGON TOUCH MEALS & RECIPES ---
+    function shiftMealWeek(deltaDays) {
+      mealWeekOffset += deltaDays;
+      loadMealsTab();
+    }
+
+    function resetMealWeek() {
+      mealWeekOffset = 0;
+      loadMealsTab();
+    }
+
+    async function loadMealsTab() {
+      const startDate = getLocalDateStr(mealWeekOffset);
+      const endDate = getLocalDateStr(mealWeekOffset + 6);
+      document.getElementById("meal-week-label").textContent =
+        mealWeekOffset === 0 ? "This Week" : `${formatDayHeading(startDate)}`;
+
+      const errBox = document.getElementById("meals-error");
+      errBox.style.display = "none";
+      document.getElementById("meal-week-list").innerHTML =
+        `<p class="muted">Syncing meals with Dragon Touch...</p>`;
+
+      try {
+        const [catsRes, plansRes, recipesRes] = await Promise.all([
+          fetch("/api/meals/categories", { cache: "no-store" }),
+          fetch(`/api/meals/plans?start_date=${encodeURIComponent(startDate)}&end_date=${encodeURIComponent(endDate)}`, { cache: "no-store" }),
+          fetch("/api/recipes", { cache: "no-store" })
+        ]);
+        const [catsData, plansData, recipesData] = await Promise.all([
+          catsRes.json(),
+          plansRes.json(),
+          recipesRes.json()
+        ]);
+        if (!catsRes.ok) throw new Error(catsData.detail || "Failed to load meal categories");
+        if (!plansRes.ok) throw new Error(plansData.detail || "Failed to load meal plans");
+        if (!recipesRes.ok) throw new Error(recipesData.detail || "Failed to load recipes");
+
+        mealCategories = Array.isArray(catsData) ? catsData : [];
+        mealPlans = Array.isArray(plansData) ? plansData : [];
+
+        const flat = [];
+        for (const grp of (Array.isArray(recipesData) ? recipesData : [])) {
+          for (const r of (grp.recipes || [])) {
+            flat.push(r);
+          }
+        }
+        flat.sort((a, b) => (a.recipeName || "").localeCompare(b.recipeName || ""));
+        savedRecipes = flat;
+
+        renderMealWeek();
+        renderRecipesList();
+      } catch (err) {
+        errBox.textContent = `Dragon Touch meals sync error: ${err.message}`;
+        errBox.style.display = "block";
+        document.getElementById("meal-week-list").innerHTML = "";
+      }
+    }
+
+    function renderMealWeek() {
+      const todayStr = getLocalDateStr(0);
+      const byDate = {};
+      for (const p of mealPlans) {
+        const d = (p.mealDateTime || "").slice(0, 10);
+        if (!d) continue;
+        (byDate[d] ||= []).push(p);
+      }
+
+      const daysHtml = [];
+      for (let i = 0; i < 7; i++) {
+        const dateStr = getLocalDateStr(mealWeekOffset + i);
+        const isToday = dateStr === todayStr;
+        const plans = byDate[dateStr] || [];
+
+        const entriesHtml = plans.length
+          ? plans.map(p => {
+              const color = p.categoryColor || "#E264FF";
+              const catName = p.categoryName || "Dinner";
+              const name = (p.recipeName || "Untitled Meal").trim();
+              const remark = (p.mealRemark || "").trim();
+              const hasRecipe = Boolean(p.mealRecipeId);
+              const clickAttr = hasRecipe ? `onclick="openRecipeModal('${escapeHtml(p.mealRecipeId)}')"` : "";
+              const editBtn = hasRecipe
+                ? `<button type="button" class="icon-btn" title="Edit recipe &amp; ingredients" onclick="openRecipeModal('${escapeHtml(p.mealRecipeId)}')">✎</button>`
+                : "";
+              return `
+                <div class="meal-entry">
+                  <div class="meal-entry-info ${hasRecipe ? "clickable" : ""}" ${clickAttr}>
+                    <div class="meal-entry-name">
+                      <span class="member-dot" style="background:${escapeHtml(color)}"></span>
+                      <span>${escapeHtml(name)}</span>
+                      <span class="badge">${escapeHtml(catName)}</span>
+                    </div>
+                    ${remark ? `<div class="time-label">${escapeHtml(remark)}</div>` : ""}
+                  </div>
+                  <div class="item-actions">
+                    ${editBtn}
+                    <button type="button" class="icon-btn" title="Remove meal" onclick="deleteMealPlan('${escapeHtml(p.mealPlanId)}', '${escapeHtml(name)}')">✕</button>
+                  </div>
+                </div>
+              `;
+            }).join("")
+          : `<div class="muted" style="font-size:0.85rem">Nothing planned yet.</div>`;
+
+        daysHtml.push(`
+          <div class="meal-day ${isToday ? "today" : ""}">
+            <div class="meal-day-header">
+              <div class="meal-day-title">
+                <span>${escapeHtml(formatDayHeading(dateStr))}</span>
+                ${isToday ? `<span class="today-tag">Today</span>` : ""}
+              </div>
+              <button type="button" class="secondary small" onclick="openMealPlanModal('${escapeHtml(dateStr)}')">+ Add</button>
+            </div>
+            ${entriesHtml}
+          </div>
+        `);
+      }
+
+      document.getElementById("meal-week-list").innerHTML = daysHtml.join("");
+    }
+
+    // --- WEEKLY SHOPPING LIST GENERATOR ---
+    async function openShoppingGenModal() {
+      const startDate = getLocalDateStr(mealWeekOffset);
+      const endDate = getLocalDateStr(mealWeekOffset + 6);
+      document.getElementById("shop-gen-subtitle").textContent =
+        `${formatDayHeading(startDate)} – ${formatDayHeading(endDate)}`;
+
+      const errBox = document.getElementById("shop-gen-error");
+      errBox.style.display = "none";
+      const bodyBox = document.getElementById("shop-gen-body");
+      bodyBox.innerHTML = `<p class="muted">Checking planned recipes against your pantry...</p>`;
+      document.getElementById("shop-gen-add-btn").disabled = true;
+      document.getElementById("shopping-gen-modal").classList.add("open");
+
+      try {
+        const res = await fetch(
+          `/api/meals/shopping-preview?start_date=${encodeURIComponent(startDate)}&end_date=${encodeURIComponent(endDate)}`,
+          { cache: "no-store" }
+        );
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to build shopping preview");
+
+        shoppingPreviewItems = data.items || [];
+        const meals = data.meals || [];
+
+        if (meals.length === 0) {
+          bodyBox.innerHTML = `<p class="muted">No meals planned for this week yet.</p>`;
+          return;
+        }
+
+        if (shoppingPreviewItems.length === 0) {
+          bodyBox.innerHTML = `<p class="muted">Planned meals found (${meals.length}), but none of their linked recipes have ingredients listed yet. Edit a recipe to add ingredients first.</p>`;
+          return;
+        }
+
+        const statusOrder = { need_to_buy: 0, already_on_list: 1, in_pantry: 2 };
+        shoppingPreviewItems.sort((a, b) => (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9));
+
+        bodyBox.innerHTML = shoppingPreviewItems.map((item, idx) => {
+          const checked = item.status === "need_to_buy" ? "checked" : "";
+          let badge = "";
+          if (item.status === "in_pantry") {
+            badge = `<span class="badge pantry">In Pantry</span>`;
+          } else if (item.status === "already_on_list") {
+            badge = `<span class="badge onlist">On To Buy</span>`;
+          }
+          const matchNote = item.matched_grocery_name
+            ? ` · Matches: ${item.matched_grocery_name}`
+            : "";
+          return `
+            <label class="shop-gen-row">
+              <input type="checkbox" data-shop-idx="${idx}" ${checked} />
+              <div style="min-width:0;flex:1">
+                <div>${escapeHtml(item.ingredient)}${badge}</div>
+                <div class="time-label">For: ${escapeHtml((item.meals || []).join(", "))}${escapeHtml(matchNote)}</div>
+              </div>
+            </label>
+          `;
+        }).join("");
+
+        document.getElementById("shop-gen-add-btn").disabled = false;
+      } catch (err) {
+        errBox.textContent = `Could not generate list: ${err.message}`;
+        errBox.style.display = "block";
+        bodyBox.innerHTML = "";
+      }
+    }
+
+    function closeShoppingGenModal() {
+      document.getElementById("shopping-gen-modal").classList.remove("open");
+    }
+
+    async function submitShoppingGen() {
+      const boxes = document.querySelectorAll("#shop-gen-body input[type='checkbox']:checked");
+      const selected = [];
+      boxes.forEach(cb => {
+        const idx = Number(cb.getAttribute("data-shop-idx"));
+        const item = shoppingPreviewItems[idx];
+        if (item) {
+          selected.push({
+            item_name: item.ingredient,
+            matched_grocery_id: item.matched_grocery_id || null
+          });
+        }
+      });
+
+      if (selected.length === 0) {
+        closeShoppingGenModal();
+        return;
+      }
+
+      const errBox = document.getElementById("shop-gen-error");
+      errBox.style.display = "none";
+      try {
+        const res = await fetch("/api/meals/shopping-add", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ items: selected })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to add items");
+        closeShoppingGenModal();
+        const total = (data.added || 0) + (data.reactivated || 0);
+        showToast(`Added ${total} item${total === 1 ? "" : "s"} to To Buy`, false);
+        loadGroceries();
+      } catch (err) {
+        errBox.textContent = `Could not add items: ${err.message}`;
+        errBox.style.display = "block";
+      }
+    }
+
+    function clearRecipeSearch() {
+      const input = document.getElementById("recipes-search");
+      input.value = "";
+      renderRecipesList();
+      input.focus();
+    }
+
+    function renderRecipesList() {
+      const rawQuery = document.getElementById("recipes-search").value;
+      const query = rawQuery.trim().toLowerCase();
+      document.getElementById("recipes-clear-btn").classList.toggle("visible", rawQuery.length > 0);
+      document.getElementById("recipes-count").textContent = savedRecipes.length;
+
+      const filtered = query
+        ? savedRecipes.filter(r =>
+            (r.recipeName || "").toLowerCase().includes(query) ||
+            (r.recipeDesc || "").toLowerCase().includes(query)
+          )
+        : savedRecipes;
+
+      const ul = document.getElementById("recipes-list");
+      if (filtered.length === 0) {
+        ul.innerHTML = `<li class="muted" style="padding:0.5rem 0">No saved recipes found.</li>`;
+        return;
+      }
+
+      ul.innerHTML = filtered.map(r => {
+        const name = (r.recipeName || "Untitled").trim();
+        const servingsBadge = r.servings ? `<span class="badge">${r.servings} srv</span>` : "";
+        return `
+          <li class="item">
+            <div class="item-main" onclick="openRecipeModal('${escapeHtml(r.mealRecipeId)}')">
+              <div style="min-width:0">
+                <div class="item-text">${escapeHtml(name)}${servingsBadge}</div>
+                ${r.recipeDesc ? `<div class="time-label">${escapeHtml(r.recipeDesc)}</div>` : ""}
+              </div>
+            </div>
+            <div class="item-actions">
+              <button type="button" class="secondary small" onclick="planFromRecipe('${escapeHtml(r.mealRecipeId)}')">+ Plan</button>
+              <button type="button" class="icon-btn" title="Edit recipe" onclick="openRecipeModal('${escapeHtml(r.mealRecipeId)}')">✎</button>
+            </div>
+          </li>
+        `;
+      }).join("");
+    }
+
+    function planFromRecipe(mealRecipeId) {
+      openMealPlanModal(getLocalDateStr(0));
+      document.getElementById("mp-recipe-pick").value = String(mealRecipeId);
+      onRecipePickChange();
+    }
+
+    function openMealPlanModal(dateStr) {
+      document.getElementById("mp-date").value = dateStr;
+
+      const catSel = document.getElementById("mp-category");
+      if (mealCategories.length > 0) {
+        catSel.innerHTML = mealCategories.map(c =>
+          `<option value="${escapeHtml(c.mealCategoryId)}">${escapeHtml(c.categoryName)}</option>`
+        ).join("");
+      } else {
+        catSel.innerHTML = `<option value="">Dinner</option>`;
+      }
+
+      const recSel = document.getElementById("mp-recipe-pick");
+      recSel.innerHTML = `<option value="">-- Custom / Type below --</option>` +
+        savedRecipes.map(r =>
+          `<option value="${escapeHtml(r.mealRecipeId)}">${escapeHtml((r.recipeName || "").trim())}</option>`
+        ).join("");
+
+      document.getElementById("mp-name").value = "";
+      document.getElementById("mp-remark").value = "";
+      document.getElementById("meal-plan-modal").classList.add("open");
+    }
+
+    function closeMealPlanModal() {
+      document.getElementById("meal-plan-modal").classList.remove("open");
+    }
+
+    function onRecipePickChange() {
+      const recId = document.getElementById("mp-recipe-pick").value;
+      if (!recId) return;
+      const found = savedRecipes.find(r => String(r.mealRecipeId) === String(recId));
+      if (found) {
+        document.getElementById("mp-name").value = (found.recipeName || "").trim();
+      }
+    }
+
+    async function saveMealPlan() {
+      const dateStr = document.getElementById("mp-date").value;
+      const mealCategoryId = document.getElementById("mp-category").value || null;
+      const mealRecipeId = document.getElementById("mp-recipe-pick").value || null;
+      const recipeName = document.getElementById("mp-name").value.trim();
+      const mealRemark = document.getElementById("mp-remark").value.trim();
+      if (!dateStr || !recipeName) return;
+
+      const errBox = document.getElementById("meals-error");
+      errBox.style.display = "none";
+
+      try {
+        const res = await fetch("/api/meals/plans", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            date: dateStr,
+            recipeName,
+            mealCategoryId,
+            mealRecipeId,
+            mealRemark
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to save meal plan");
+        closeMealPlanModal();
+        loadMealsTab();
+      } catch (err) {
+        errBox.textContent = `Could not save meal: ${err.message}`;
+        errBox.style.display = "block";
+      }
+    }
+
+    async function deleteMealPlan(mealPlanId, name) {
+      if (!confirm(`Remove "${name}" from the meal plan?`)) return;
+      const errBox = document.getElementById("meals-error");
+      errBox.style.display = "none";
+      try {
+        const res = await fetch(`/api/meals/plans/${encodeURIComponent(mealPlanId)}`, {
+          method: "DELETE"
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to remove meal plan");
+        loadMealsTab();
+      } catch (err) {
+        errBox.textContent = `Could not remove meal: ${err.message}`;
+        errBox.style.display = "block";
+      }
+    }
+
+    function formatIngredientLine(ing) {
+      if (typeof ing === "string") return ing;
+      if (!ing || typeof ing !== "object") return "";
+      const qty = (ing.dosage || ing.quantity || ing.amount || "").toString().trim();
+      const unit = (ing.unit || "").toString().trim();
+      const name = (ing.name || ing.ingredientName || ing.content || "").toString().trim();
+      return [qty, unit, name].filter(Boolean).join(" ").trim();
+    }
+
+    function formatStepLine(st) {
+      if (typeof st === "string") return st;
+      if (!st || typeof st !== "object") return "";
+      return (st.content || st.stepDesc || st.description || st.text || "").toString().trim();
+    }
+
+    async function openRecipeModal(mealRecipeId = null) {
+      const errBox = document.getElementById("recipe-modal-error");
+      errBox.style.display = "none";
+
+      document.getElementById("rec-id").value = mealRecipeId || "";
+      document.getElementById("rec-version").value = "";
+      document.getElementById("rec-name").value = "";
+      document.getElementById("rec-servings").value = "4";
+      document.getElementById("rec-desc").value = "";
+      document.getElementById("rec-ingredients").value = "";
+      document.getElementById("rec-steps").value = "";
+
+      const delBtn = document.getElementById("rec-delete-btn");
+      document.getElementById("recipe-modal-title").textContent = mealRecipeId ? "Edit Recipe" : "New Recipe";
+      delBtn.style.display = mealRecipeId ? "inline-block" : "none";
+      document.getElementById("recipe-modal").classList.add("open");
+
+      if (!mealRecipeId) return;
+
+      try {
+        const res = await fetch(`/api/recipes/${encodeURIComponent(mealRecipeId)}`, { cache: "no-store" });
+        const detail = await res.json();
+        if (!res.ok) throw new Error(detail.detail || "Failed to load recipe details");
+
+        document.getElementById("rec-version").value = detail.version ?? "";
+        document.getElementById("rec-name").value = (detail.recipeName || "").trim();
+        document.getElementById("rec-servings").value = detail.servings || 1;
+        document.getElementById("rec-desc").value = (detail.recipeDesc || "").trim();
+
+        const ingLines = (detail.ingredients || []).map(formatIngredientLine).filter(Boolean);
+        const stepLines = (detail.steps || []).map(formatStepLine).filter(Boolean);
+        document.getElementById("rec-ingredients").value = ingLines.join("\n");
+        document.getElementById("rec-steps").value = stepLines.join("\n");
+      } catch (err) {
+        errBox.textContent = `Could not load recipe: ${err.message}`;
+        errBox.style.display = "block";
+      }
+    }
+
+    function closeRecipeModal() {
+      document.getElementById("recipe-modal").classList.remove("open");
+    }
+
+    async function saveRecipe() {
+      const errBox = document.getElementById("recipe-modal-error");
+      errBox.style.display = "none";
+
+      const mealRecipeId = document.getElementById("rec-id").value || null;
+      const versionRaw = document.getElementById("rec-version").value;
+      const version = versionRaw !== "" ? Number(versionRaw) : null;
+      const recipeName = document.getElementById("rec-name").value.trim();
+      const servings = Number(document.getElementById("rec-servings").value) || 1;
+      const recipeDesc = document.getElementById("rec-desc").value.trim();
+
+      if (!recipeName) {
+        errBox.textContent = "Recipe name is required.";
+        errBox.style.display = "block";
+        return;
+      }
+
+      const ingredients = document.getElementById("rec-ingredients").value
+        .split("\n")
+        .map(l => l.trim())
+        .filter(Boolean)
+        .map((line, idx) => ({ ingredientName: line, dosage: "", sortOrder: idx }));
+
+      const steps = document.getElementById("rec-steps").value
+        .split("\n")
+        .map(l => l.trim())
+        .filter(Boolean)
+        .map((line, idx) => ({ description: line, sortOrder: idx }));
+
+      try {
+        const res = await fetch("/api/recipes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            recipeName,
+            recipeDesc,
+            servings,
+            ingredients,
+            steps,
+            mealRecipeId,
+            version
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to save recipe");
+        closeRecipeModal();
+        loadMealsTab();
+      } catch (err) {
+        errBox.textContent = `Could not save recipe: ${err.message}`;
+        errBox.style.display = "block";
+      }
+    }
+
+    async function deleteRecipe() {
+      const mealRecipeId = document.getElementById("rec-id").value;
+      const name = document.getElementById("rec-name").value.trim() || "this recipe";
+      if (!mealRecipeId || !confirm(`Permanently delete "${name}"?`)) return;
+
+      const errBox = document.getElementById("recipe-modal-error");
+      errBox.style.display = "none";
+      try {
+        const res = await fetch(`/api/recipes/${encodeURIComponent(mealRecipeId)}`, {
+          method: "DELETE"
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to delete recipe");
+        closeRecipeModal();
+        loadMealsTab();
+      } catch (err) {
+        errBox.textContent = `Could not delete recipe: ${err.message}`;
+        errBox.style.display = "block";
+      }
     }
 
     async function logout() {
