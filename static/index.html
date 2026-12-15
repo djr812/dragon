@@ -6,7 +6,7 @@
   <title>Dragon Hub</title>
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#111827" />
-  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="/static/styles.css?v=2" />
 </head>
 <body>
   <header>
@@ -14,6 +14,7 @@
     <nav>
       <button id="tab-groceries" class="active" onclick="showTab('groceries')">Groceries</button>
       <button id="tab-chores" onclick="showTab('chores')">Chores &amp; Targets</button>
+      <button id="tab-cleaning" onclick="showTab('cleaning')">Cleaning</button>
       <button id="tab-meals" onclick="showTab('meals')">Meals</button>
       <button onclick="logout()" style="background:#7f1d1d">Logout</button>
     </nav>
@@ -89,6 +90,21 @@
       </div>
     </section>
 
+    <section id="view-cleaning" style="display:none">
+      <div class="card">
+        <div class="card-header">
+          <h3>Cleaning Planner <span id="cleaning-count" class="count-pill">0/0 active</span></h3>
+          <div class="header-actions">
+            <button type="button" class="primary small" onclick="openCleaningModal()">+ Add Chore</button>
+          </div>
+        </div>
+        <div id="cleaning-error" class="error-banner" style="display:none"></div>
+        <div id="cleaning-room-chips" class="chip-bar"></div>
+        <div id="cleaning-freq-chips" class="chip-bar"></div>
+        <div id="cleaning-list"></div>
+      </div>
+    </section>
+
     <section id="view-meals" style="display:none">
       <div class="card">
         <div class="card-header">
@@ -120,6 +136,55 @@
       </div>
     </section>
   </main>
+
+  <!-- Cleaning Chore Create / Edit Modal -->
+  <div id="cleaning-modal" class="modal-backdrop" onclick="if(event.target===this) closeCleaningModal()">
+    <div class="modal">
+      <h3 id="cleaning-modal-title">Add Custom Chore</h3>
+      <div id="cleaning-modal-error" class="error-banner" style="display:none"></div>
+      <input type="hidden" id="cl-id" />
+      <div class="field">
+        <label for="cl-room">Room</label>
+        <input id="cl-room" list="cleaning-room-suggestions" placeholder="e.g. Kitchen, Bathroom, Home Bar" />
+        <datalist id="cleaning-room-suggestions"></datalist>
+      </div>
+      <div class="field">
+        <label for="cl-parent">Larger Task Group (optional)</label>
+        <input id="cl-parent" placeholder="e.g. Benchtop Reset, Deep Clean" />
+      </div>
+      <div class="field">
+        <label for="cl-title">Chore / Micro-Task</label>
+        <input id="cl-title" placeholder="e.g. Wipe down rangehood, Empty kitchen bin" onkeydown="if(event.key==='Enter') saveCleaningTask()" />
+      </div>
+      <div class="row">
+        <div class="field" style="flex:1;margin-bottom:0">
+          <label for="cl-freq">Frequency</label>
+          <select id="cl-freq">
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="fortnightly">Fortnightly</option>
+            <option value="monthly">Monthly</option>
+            <option value="seasonal">Seasonal</option>
+          </select>
+        </div>
+        <div class="field" style="width:95px;margin-bottom:0">
+          <label for="cl-stars">Stars (★)</label>
+          <input id="cl-stars" type="number" min="0" value="1" />
+        </div>
+      </div>
+      <label class="include-any" style="margin-top:0.75rem;margin-bottom:0">
+        <input id="cl-active" type="checkbox" checked />
+        Active in cleaning rotation
+      </label>
+      <div class="row" style="justify-content:space-between;margin-top:1rem;margin-bottom:0">
+        <button id="cl-delete-btn" type="button" class="danger small" style="display:none" onclick="deleteCleaningTask()">Delete</button>
+        <div style="display:flex;gap:0.5rem;margin-left:auto">
+          <button type="button" class="secondary" onclick="closeCleaningModal()">Cancel</button>
+          <button type="button" class="primary" onclick="saveCleaningTask()">Save Chore</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Weekly Shopping List Generator Modal -->
   <div id="shopping-gen-modal" class="modal-backdrop" onclick="if(event.target===this) closeShoppingGenModal()">
@@ -296,10 +361,11 @@
     <button id="undo-toast-btn" type="button" class="primary small" onclick="undoLastCheck()">Undo</button>
   </div>
 
-  <script src="/static/core.js"></script>
-  <script src="/static/groceries.js"></script>
-  <script src="/static/chores.js"></script>
-  <script src="/static/meals.js"></script>
+  <script src="/static/core.js?v=2"></script>
+  <script src="/static/groceries.js?v=2"></script>
+  <script src="/static/chores.js?v=2"></script>
+  <script src="/static/cleaning.js?v=3"></script>
+  <script src="/static/meals.js?v=2"></script>
   <script>
     populateSelects();
     loadGroceries();

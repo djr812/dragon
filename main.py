@@ -204,6 +204,11 @@ class CleaningBulkImport(BaseModel):
     tasks: List[CleaningTaskCreate]
 
 
+class CleaningPushRequest(BaseModel):
+    member_id: Optional[str] = None
+    start_date: Optional[str] = None
+
+
 class ChoreCreate(BaseModel):
     title: str
     points: int = 10
@@ -795,13 +800,86 @@ def toggle_cleaning_task(task_id: int):
         return dict(updated)
 
 
+@app.post("/api/cleaning/{task_id}/push")
+def push_cleaning_task(task_id: int, payload: Optional[CleaningPushRequest] = None):
+    with database.get_connection() as conn:
+        row = conn.execute(
+            "SELECT * FROM cleaning_blueprint WHERE id = ?", (task_id,)
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Cleaning task not found")
+        if row["ecalendar_event_id"]:
+            raise HTTPException(status_code=400, detail="Chore is already synced to Dragon Touch")
+
+        member_id = (payload.member_id if payload and payload.member_id else row["assigned_member_id"]) or None
+        start_date = payload.start_date if payload else None
+        desc = f"{row['room']} - {row['parent_task']}" if row["parent_task"] else row["room"]
+
+        try:
+            event_id = ecalendar.create_task(
+                title=row["title"],
+                description=desc,
+                frequency=row["frequency"],
+                stars=row["stars"],
+                member_id=member_id,
+                start_date=start_date,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=str(exc))
+
+        conn.execute(
+            "UPDATE cleaning_blueprint SET ecalendar_event_id = ?, assigned_member_id = ? WHERE id = ?",
+            (event_id, member_id, task_id),
+        )
+        conn.commit()
+        updated = conn.execute(
+            "SELECT * FROM cleaning_blueprint WHERE id = ?", (task_id,)
+        ).fetchone()
+        return dict(updated)
+
+
+@app.post("/api/cleaning/{task_id}/unsync")
+def unsync_cleaning_task(task_id: int):
+    with database.get_connection() as conn:
+        row = conn.execute(
+            "SELECT * FROM cleaning_blueprint WHERE id = ?", (task_id,)
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Cleaning task not found")
+
+        event_id = row["ecalendar_event_id"]
+        if event_id:
+            try:
+                ecalendar.delete_task(event_id)
+            except Exception as exc:
+                raise HTTPException(status_code=502, detail=str(exc))
+
+        conn.execute(
+            "UPDATE cleaning_blueprint SET ecalendar_event_id = NULL WHERE id = ?",
+            (task_id,),
+        )
+        conn.commit()
+        updated = conn.execute(
+            "SELECT * FROM cleaning_blueprint WHERE id = ?", (task_id,)
+        ).fetchone()
+        return dict(updated)
+
+
 @app.delete("/api/cleaning/{task_id}")
 def delete_cleaning_task(task_id: int):
     with database.get_connection() as conn:
-        cur = conn.execute("DELETE FROM cleaning_blueprint WHERE id = ?", (task_id,))
-        conn.commit()
-        if cur.rowcount == 0:
+        row = conn.execute(
+            "SELECT * FROM cleaning_blueprint WHERE id = ?", (task_id,)
+        ).fetchone()
+        if not row:
             raise HTTPException(status_code=404, detail="Cleaning task not found")
+        if row["ecalendar_event_id"]:
+            try:
+                ecalendar.delete_task(row["ecalendar_event_id"])
+            except Exception:
+                pass
+        conn.execute("DELETE FROM cleaning_blueprint WHERE id = ?", (task_id,))
+        conn.commit()
         return {"deleted": task_id}
 
 

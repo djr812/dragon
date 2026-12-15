@@ -17,6 +17,14 @@ DEFAULT_CATEGORY_IDS = [
     "2087660550443618306",
 ]
 
+FREQUENCY_RULES = {
+    "daily": {"recurrenceUnit": 1, "recurrenceValue": 1},
+    "weekly": {"recurrenceUnit": 2, "recurrenceValue": 1},
+    "fortnightly": {"recurrenceUnit": 2, "recurrenceValue": 2},
+    "monthly": {"recurrenceUnit": 3, "recurrenceValue": 1},
+    "seasonal": {"recurrenceUnit": 3, "recurrenceValue": 3},
+}
+
 
 def _get_headers() -> Dict[str, str]:
     key = os.getenv("ECALENDAR_KEY", "").strip()
@@ -159,6 +167,78 @@ def fetch_tasks(date_str: Optional[str] = None) -> Dict[str, Any]:
         "members": list(members.values()),
         "tasks": tasks,
     }
+
+
+def create_task(
+    title: str,
+    description: str = "",
+    frequency: str = "weekly",
+    stars: int = 1,
+    member_id: Optional[str] = None,
+    start_date: Optional[str] = None,
+) -> str:
+    if start_date:
+        target_local = datetime.strptime(start_date, "%Y-%m-%d").replace(hour=9, minute=0, second=0, microsecond=0)
+    else:
+        target_local = _brisbane_now().replace(hour=9, minute=0, second=0, microsecond=0)
+
+    start_utc = target_local - timedelta(hours=10)
+    cat_ids = [str(member_id)] if member_id else [_get_category_ids()[0]]
+    freq_key = (frequency or "weekly").strip().lower()
+    rule = dict(FREQUENCY_RULES.get(freq_key, FREQUENCY_RULES["weekly"]))
+    if rule.get("recurrenceUnit") == 2:
+        rule["weekDays"] = [target_local.isoweekday()]
+
+    payload: Dict[str, Any] = {
+        "deviceId": _get_device_id(),
+        "title": title.strip(),
+        "description": description.strip(),
+        "eventType": 2,
+        "taskMode": 0,
+        "isAllDay": 1,
+        "isAnyTime": True,
+        "startDatetime": start_utc.strftime("%Y-%m-%d %H:%M:%S"),
+        "isRecurring": 1,
+        "eventRecurrenceRule": rule,
+        "userCalendarCategoryIds": cat_ids,
+        "starCount": max(0, int(stars or 0)),
+        "priority": 0,
+        "addEventZone": 10,
+        "taskType": 0,
+        "taskTimeoutPenalty": 0,
+    }
+
+    with httpx.Client(timeout=15) as client:
+        res = client.post(f"{API_BASE}/app/task", headers=_get_headers(), json=payload)
+        res.raise_for_status()
+        body = res.json()
+
+    if body.get("code") != 200:
+        raise RuntimeError(body.get("msg") or f"eCalendar create task error (code {body.get('code')})")
+
+    data = body.get("data") or {}
+    event_ids = data.get("eventIds") or []
+    if event_ids:
+        return str(event_ids[0])
+    if data.get("eventId"):
+        return str(data["eventId"])
+    raise RuntimeError("Dragon Touch created the task but did not return an eventId")
+
+
+def delete_task(event_id: str, delete_method: int = 2) -> Any:
+    payload = {
+        "deviceId": _get_device_id(),
+        "eventId": str(event_id),
+        "deleteMethod": int(delete_method),
+    }
+    with httpx.Client(timeout=15) as client:
+        res = client.post(f"{API_BASE}/app/task/delete", headers=_get_headers(), json=payload)
+        res.raise_for_status()
+        body = res.json()
+
+    if body.get("code") != 200:
+        raise RuntimeError(body.get("msg") or f"eCalendar delete task error (code {body.get('code')})")
+    return body.get("data")
 
 
 def complete_task(payload: Dict[str, Any]) -> Dict[str, Any]:
