@@ -615,3 +615,19 @@ def delete_reward(reward_id: str) -> Any:
     if body.get("code") != 200:
         raise RuntimeError(body.get("msg") or f"reward/delete error (code {body.get('code')})")
     return body.get("data")
+
+
+def redeem_reward(reward_id: str) -> Any:
+    payload = {"rewardId": str(reward_id)}
+    with httpx.Client(timeout=15) as client:
+        res = client.post(
+            f"{API_BASE}/app/user/reward/exchange",
+            headers=_get_headers(),
+            json=payload,
+        )
+        res.raise_for_status()
+        body = res.json()
+
+    if body.get("code") != 200:
+        raise RuntimeError(body.get("msg") or f"reward/exchange error (code {body.get('code')})")
+    return body.get("data")
