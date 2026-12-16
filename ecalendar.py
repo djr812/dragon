@@ -665,7 +665,6 @@ def fetch_calendar_events(
 
     payload = {
         "deviceId": _get_device_id(),
-        "userCalendarCategoryIds": _get_category_ids(),
         "zone": 10,
         "language": "en",
         "pageSize": 200,
