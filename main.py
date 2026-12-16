@@ -878,11 +878,21 @@ def create_cleaning_task(payload: CleaningTaskCreate):
 @app.post("/api/cleaning/bulk", status_code=201)
 def bulk_import_cleaning_tasks(payload: CleaningBulkImport):
     inserted = 0
+    skipped = 0
     with database.get_connection() as conn:
+        existing = {
+            (r["room"].strip().lower(), (r["parent_task"] or "").strip().lower(), r["title"].strip().lower())
+            for r in conn.execute("SELECT room, parent_task, title FROM cleaning_blueprint").fetchall()
+        }
         for idx, item in enumerate(payload.tasks):
             room = item.room.strip()
+            parent_task = item.parent_task.strip()
             title = item.title.strip()
             if not room or not title:
+                continue
+            key = (room.lower(), parent_task.lower(), title.lower())
+            if key in existing:
+                skipped += 1
                 continue
             conn.execute(
                 """
@@ -892,7 +902,7 @@ def bulk_import_cleaning_tasks(payload: CleaningBulkImport):
                 """,
                 (
                     room,
-                    item.parent_task.strip(),
+                    parent_task,
                     title,
                     item.frequency.strip().lower() or "weekly",
                     max(0, int(item.stars)),
@@ -901,9 +911,10 @@ def bulk_import_cleaning_tasks(payload: CleaningBulkImport):
                     int(item.sort_order or idx),
                 ),
             )
+            existing.add(key)
             inserted += 1
         conn.commit()
-    return {"inserted": inserted}
+    return {"inserted": inserted, "skipped": skipped}
 
 
 @app.put("/api/cleaning/{task_id}")
