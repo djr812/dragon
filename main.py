@@ -727,6 +727,14 @@ def edit_reward(reward_id: str, payload: RewardSaveRequest):
         raise HTTPException(status_code=502, detail=str(exc))
 
 
+@app.delete("/api/rewards/{reward_id}")
+def remove_reward(reward_id: str):
+    try:
+        return ecalendar.delete_reward(reward_id)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
 @app.post("/api/rewards/give")
 def give_member_stars(payload: StarGiveRequest):
     if not payload.memberIds:

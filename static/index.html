@@ -428,9 +428,12 @@
         <input id="rw-repeatable" type="checkbox" checked style="width:auto" />
         <label for="rw-repeatable" style="margin:0">Repeatable reward</label>
       </div>
-      <div class="row" style="justify-content:flex-end;margin-bottom:0">
-        <button class="secondary" onclick="closeRewardModal()">Cancel</button>
-        <button class="primary" onclick="saveReward()">Save Reward</button>
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:0">
+        <button id="rw-delete-btn" class="secondary" style="background:#7f1d1d;color:#fecaca;display:none" onclick="deleteReward()">Delete</button>
+        <div class="row" style="justify-content:flex-end;margin-bottom:0">
+          <button class="secondary" onclick="closeRewardModal()">Cancel</button>
+          <button class="primary" onclick="saveReward()">Save Reward</button>
+        </div>
       </div>
     </div>
   </div>
@@ -480,7 +483,7 @@
   </div>
 
   <script src="/static/cleaning.js?v=4"></script>
-  <script src="/static/rewards.js?v=2"></script>
+  <script src="/static/rewards.js?v=3"></script>
   <script src="/static/meals.js?v=2"></script>
   <script>
     populateSelects();

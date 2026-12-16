@@ -138,6 +138,7 @@ function renderRewardsList() {
 function openRewardModal(rewardId = null, memberId = null) {
   const errBox = document.getElementById("reward-modal-error");
   errBox.style.display = "none";
+  const delBtn = document.getElementById("rw-delete-btn");
   populateRewardMemberSelect();
 
   if (rewardId) {
@@ -157,6 +158,7 @@ function openRewardModal(rewardId = null, memberId = null) {
     document.getElementById("rw-member").value = memberId || found.memberId;
     document.getElementById("rw-desc").value = found.description || "";
     document.getElementById("rw-repeatable").checked = Number(found.isRepeatable ?? 1) === 1;
+    if (delBtn) delBtn.style.display = "inline-block";
   } else {
     document.getElementById("reward-modal-title").textContent = "Add Reward";
     document.getElementById("rw-id").value = "";
@@ -167,6 +169,7 @@ function openRewardModal(rewardId = null, memberId = null) {
     }
     document.getElementById("rw-desc").value = "";
     document.getElementById("rw-repeatable").checked = true;
+    if (delBtn) delBtn.style.display = "none";
   }
 
   document.getElementById("reward-modal").classList.add("open");
@@ -315,4 +318,25 @@ async function openHistoryModal(memberId) {
 
 function closeHistoryModal() {
   document.getElementById("history-modal").classList.remove("open");
+}
+
+
+async function deleteReward() {
+  const id = document.getElementById("rw-id").value.trim();
+  const title = document.getElementById("rw-title").value.trim() || "this reward";
+  if (!id || !confirm(`Permanently delete "${title}" from Dragon Touch?`)) return;
+
+  const errBox = document.getElementById("reward-modal-error");
+  errBox.style.display = "none";
+  try {
+    const res = await fetch(`/api/rewards/${encodeURIComponent(id)}`, { method: "DELETE" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Failed to delete reward");
+    closeRewardModal();
+    showToast(`Deleted "${title}"`, false);
+    loadRewardsTab();
+  } catch (err) {
+    errBox.textContent = `Could not delete reward: ${err.message}`;
+    errBox.style.display = "block";
+  }
 }

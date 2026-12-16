@@ -599,3 +599,19 @@ def fetch_star_history(member_id: str, page_size: int = 20, page_num: int = 1) -
     if body.get("code") != 200:
         raise RuntimeError(body.get("msg") or f"starRecord/page error (code {body.get('code')})")
     return body.get("data") or {"total": 0, "rows": []}
+
+
+def delete_reward(reward_id: str) -> Any:
+    params = {"id": str(reward_id)}
+    with httpx.Client(timeout=15) as client:
+        res = client.delete(
+            f"{API_BASE}/app/user/reward/delete",
+            headers=_get_headers(),
+            params=params,
+        )
+        res.raise_for_status()
+        body = res.json()
+
+    if body.get("code") != 200:
+        raise RuntimeError(body.get("msg") or f"reward/delete error (code {body.get('code')})")
+    return body.get("data")
