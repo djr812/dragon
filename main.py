@@ -1,7 +1,8 @@
+import sqlite3
 import os
 import secrets
 import uuid
-from datetime import datetime, timedelta
+from datetime import timedelta, datetime, timedelta
 from io import BytesIO
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -780,6 +781,54 @@ def get_star_history(member_id: str, page_size: int = 20, page_num: int = 1):
 
 
 # --- CLEANING PLANNER BLUEPRINT API ---
+def _ensure_cleaning_defer_col(conn):
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(cleaning_blueprint)").fetchall()]
+    if "deferred_until" not in cols:
+        conn.execute("ALTER TABLE cleaning_blueprint ADD COLUMN deferred_until TEXT DEFAULT NULL")
+        conn.commit()
+
+
+@app.post("/api/cleaning/defer-today")
+def defer_todays_cleaning():
+    now_local = ecalendar._brisbane_now()
+    today_str = now_local.strftime("%Y-%m-%d")
+    tomorrow_str = (now_local + timedelta(days=1)).strftime("%Y-%m-%d")
+
+    conn = sqlite3.connect("dragon.db")
+    try:
+        _ensure_cleaning_defer_col(conn)
+        cur = conn.execute(
+            """
+            UPDATE cleaning_blueprint
+            SET deferred_until = ?
+            WHERE is_active = 1
+              AND (deferred_until IS NULL OR deferred_until <= ?)
+            """,
+            (tomorrow_str, today_str),
+        )
+        conn.commit()
+        return {
+            "deferred_count": cur.rowcount,
+            "deferred_until": tomorrow_str,
+        }
+    finally:
+        conn.close()
+
+
+@app.post("/api/cleaning/clear-defer")
+def clear_cleaning_defer():
+    conn = sqlite3.connect("dragon.db")
+    try:
+        _ensure_cleaning_defer_col(conn)
+        cur = conn.execute(
+            "UPDATE cleaning_blueprint SET deferred_until = NULL WHERE deferred_until IS NOT NULL"
+        )
+        conn.commit()
+        return {"cleared_count": cur.rowcount}
+    finally:
+        conn.close()
+
+
 @app.get("/api/cleaning")
 def list_cleaning_tasks():
     with database.get_connection() as conn:
