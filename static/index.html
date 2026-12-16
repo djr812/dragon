@@ -12,7 +12,8 @@
   <header>
     <strong>Dragon Hub</strong>
     <nav>
-      <button id="tab-groceries" class="active" onclick="showTab('groceries')">Groceries</button>
+      <button id="tab-today" class="active" onclick="showTab('today')">Today</button>
+      <button id="tab-groceries" onclick="showTab('groceries')">Groceries</button>
       <button id="tab-calendar" onclick="showTab('calendar')">Calendar</button>
       <button id="tab-chores" onclick="showTab('chores')">Chores &amp; Targets</button>
       <button id="tab-cleaning" onclick="showTab('cleaning')">Cleaning</button>
@@ -23,7 +24,61 @@
   </header>
 
   <main>
-    <section id="view-groceries">
+    <section id="view-today">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 id="today-greeting" style="margin:0">Today at a Glance</h2>
+            <div id="today-date-label" class="muted" style="font-size:0.85rem;margin-top:0.15rem"></div>
+          </div>
+          <button type="button" class="secondary small" title="Refresh Today" onclick="loadTodayTab(true)">↻ Refresh</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 style="margin:0">📅 Today's Calendar</h3>
+          <button type="button" class="secondary small" onclick="showTab('calendar')">Open Calendar →</button>
+        </div>
+        <div id="today-cal-body"><p class="muted" style="margin:0">Loading...</p></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 style="margin:0">✅ Chores &amp; Routines</h3>
+          <button type="button" class="secondary small" onclick="showTab('chores')">Open Chores →</button>
+        </div>
+        <div id="today-chores-body"><p class="muted" style="margin:0">Loading...</p></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 style="margin:0">🍽️ Today's Meals</h3>
+          <button type="button" class="secondary small" onclick="showTab('meals')">Open Meals →</button>
+        </div>
+        <div id="today-meals-body"><p class="muted" style="margin:0">Loading...</p></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0.75rem">
+        <div class="card" style="margin:0">
+          <div class="card-header">
+            <h3 style="margin:0">🧹 Cleaning</h3>
+            <button type="button" class="secondary small" onclick="showTab('cleaning')">Open →</button>
+          </div>
+          <div id="today-cleaning-body"><p class="muted" style="margin:0">Loading...</p></div>
+        </div>
+
+        <div class="card" style="margin:0">
+          <div class="card-header">
+            <h3 style="margin:0">🛒 Groceries</h3>
+            <button type="button" class="secondary small" onclick="showTab('groceries')">Open →</button>
+          </div>
+          <div id="today-groceries-body"><p class="muted" style="margin:0">Loading...</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-groceries" style="display:none">
       <div class="card">
         <h3>Add Grocery Item</h3>
         <div class="row">
@@ -541,7 +596,7 @@
     <button id="undo-toast-btn" type="button" class="primary small" onclick="undoLastCheck()">Undo</button>
   </div>
 
-  <script src="/static/core.js?v=10"></script>
+  <script src="/static/core.js?v=11"></script>
   <script src="/static/groceries.js?v=2"></script>
   <script src="/static/chores.js?v=6"></script>
   <!-- Add / Edit Reward Modal -->
@@ -633,9 +688,10 @@
   <script src="/static/rewards.js?v=6"></script>
   <script src="/static/meals.js?v=2"></script>
   <script src="/static/calendar.js?v=15"></script>
+  <script src="/static/today.js?v=1"></script>
   <script>
     populateSelects();
-    loadGroceries();
+    loadTodayTab();
   </script>
 </body>
 </html>
