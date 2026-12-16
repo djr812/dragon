@@ -631,3 +631,101 @@ def redeem_reward(reward_id: str) -> Any:
     if body.get("code") != 200:
         raise RuntimeError(body.get("msg") or f"reward/exchange error (code {body.get('code')})")
     return body.get("data")
+
+
+def _utc_str_to_brisbane(dt_str: Optional[str]) -> Optional[datetime]:
+    if not dt_str:
+        return None
+    try:
+        dt = datetime.strptime(dt_str[:19], "%Y-%m-%d %H:%M:%S")
+        return dt + timedelta(hours=10)
+    except ValueError:
+        return None
+
+
+def fetch_calendar_events(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+) -> Dict[str, Any]:
+    now_utc = datetime.now(timezone.utc)
+    if start_date:
+        start_local = datetime.strptime(start_date, "%Y-%m-%d")
+    else:
+        start_local = _brisbane_now().replace(hour=0, minute=0, second=0, microsecond=0)
+        start_date = start_local.strftime("%Y-%m-%d")
+
+    if end_date:
+        end_local = datetime.strptime(end_date, "%Y-%m-%d")
+    else:
+        end_local = start_local + timedelta(days=6)
+        end_date = end_local.strftime("%Y-%m-%d")
+
+    start_utc = start_local.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(hours=10)
+    end_utc = end_local.replace(hour=23, minute=59, second=59, microsecond=0) - timedelta(hours=10)
+
+    payload = {
+        "deviceId": _get_device_id(),
+        "userCalendarCategoryIds": _get_category_ids(),
+        "zone": 10,
+        "language": "en",
+        "pageSize": 200,
+        "startDatetime": start_utc.strftime("%Y-%m-%d %H:%M:%S"),
+        "endDatetime": end_utc.strftime("%Y-%m-%d %H:%M:%S"),
+        "appCurrentTime": now_utc.strftime("%Y-%m-%d %H:%M:%S"),
+        "use12HourFormat": True,
+    }
+
+    with httpx.Client(timeout=15) as client:
+        res = client.post(f"{API_BASE}/app/event/list", headers=_get_headers(), json=payload)
+        res.raise_for_status()
+        body = res.json()
+
+    if body.get("code") != 200:
+        raise RuntimeError(body.get("msg") or f"event/list error (code {body.get('code')})")
+
+    rows = body.get("rows") or []
+    events: List[Dict[str, Any]] = []
+
+    for ev in rows:
+        is_all_day = bool(ev.get("isAllDay"))
+        s_local = _utc_str_to_brisbane(ev.get("startDatetime"))
+        e_local = _utc_str_to_brisbane(ev.get("endDatetime"))
+
+        if is_all_day:
+            time_label = "All day"
+        elif s_local and e_local:
+            time_label = f"{s_local.strftime('%H:%M')}–{e_local.strftime('%H:%M')}"
+        elif s_local:
+            time_label = s_local.strftime("%H:%M")
+        else:
+            time_label = ""
+
+        members = []
+        for c in (ev.get("userCalendarCategorys") or []):
+            members.append({
+                "id": str(c.get("userCalendarCategoryId") or ""),
+                "name": c.get("categoryName") or "Unknown",
+                "color": c.get("categoryColor") or "#60a5fa",
+            })
+
+        events.append({
+            "eventId": str(ev.get("eventId") or ""),
+            "title": ev.get("title") or "Untitled Event",
+            "isAllDay": is_all_day,
+            "date": s_local.strftime("%Y-%m-%d") if s_local else start_date,
+            "startLocal": s_local.strftime("%Y-%m-%d %H:%M") if s_local else None,
+            "endLocal": e_local.strftime("%Y-%m-%d %H:%M") if e_local else None,
+            "timeLabel": time_label,
+            "description": ev.get("description") or "",
+            "address": ev.get("address") or "",
+            "isRecurring": bool(ev.get("isRecurring")),
+            "members": members,
+        })
+
+    events.sort(key=lambda x: (x["date"], not x["isAllDay"], x["startLocal"] or ""))
+    return {
+        "start_date": start_date,
+        "end_date": end_date,
+        "count": len(events),
+        "events": events,
+    }

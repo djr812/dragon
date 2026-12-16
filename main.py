@@ -680,6 +680,14 @@ def remove_recipe(meal_recipe_id: str):
 
 
 # --- LIVE DRAGON TOUCH REWARDS & STARS API ---
+@app.get("/api/calendar/events")
+def get_calendar_events(start_date: Optional[str] = None, end_date: Optional[str] = None):
+    try:
+        return ecalendar.fetch_calendar_events(start_date=start_date, end_date=end_date)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
 @app.get("/api/rewards")
 def get_rewards():
     try:
