@@ -10,6 +10,14 @@ load_dotenv()
 API_BASE = "https://api.cd.myecalendar.com"
 DEFAULT_DEVICE_ID = "2073209313798471681"
 DEFAULT_MEAL_CATEGORY_ID = "2073209700160679940"
+CALENDAR_CATEGORIES: List[Dict[str, str]] = [
+    {"id": "2073209315899817986", "name": "Dave", "color": "#4DBAFD"},
+    {"id": "2073609089698316289", "name": "Chrissy", "color": "#FF8200"},
+    {"id": "2073695641271787521", "name": "Zie", "color": "#EF64C6"},
+    {"id": "2073612763966660628", "name": "Chris and Dave", "color": "#17C096"},
+    {"id": "2087660550443618306", "name": "Uncategorized", "color": "#E46E7A"},
+]
+
 DEFAULT_CATEGORY_IDS = [
     "2073209315899817986",
     "2073609089698316289",
@@ -775,6 +783,10 @@ def fetch_calendar_events(
             "description": ev.get("description") or "",
             "address": ev.get("address") or "",
             "isRecurring": bool(ev.get("isRecurring")),
+                "isGenerate": bool(ev.get("isGenerate")),
+                "originEventId": str(ev.get("originEventId")) if ev.get("originEventId") else None,
+                "startUtc": ev.get("startDatetime"),
+                "endUtc": ev.get("endDatetime"),
             "members": members,
         })
 
@@ -784,6 +796,7 @@ def fetch_calendar_events(
         "end_date": end_date,
         "count": len(events),
         "events": events,
+        "categories": CALENDAR_CATEGORIES,
     }
 
 
@@ -887,3 +900,170 @@ def edit_task(
     if body.get("code") != 200:
         raise RuntimeError(body.get("msg") or f"eCalendar edit task error (code {body.get('code')})")
     return {"ok": True, "eventId": str(event_id), "data": body.get("data")}
+
+
+def _build_calendar_event_payload(
+    title: str,
+    date: str,
+    start_time: str = "09:00",
+    end_time: str = "10:00",
+    is_all_day: bool = False,
+    description: str = "",
+    address: str = "",
+    member_ids: Optional[List[str]] = None,
+    frequency: str = "once",
+) -> Dict[str, Any]:
+    if is_all_day:
+        start_local = datetime.strptime(f"{date} 00:00", "%Y-%m-%d %H:%M")
+        end_local = datetime.strptime(f"{date} 23:59", "%Y-%m-%d %H:%M").replace(second=59)
+    else:
+        start_local = datetime.strptime(f"{date} {start_time}", "%Y-%m-%d %H:%M")
+        end_local = datetime.strptime(f"{date} {end_time}", "%Y-%m-%d %H:%M")
+        if end_local <= start_local:
+            end_local = start_local + timedelta(hours=1)
+
+    start_utc = (start_local - timedelta(hours=10)).strftime("%Y-%m-%d %H:%M:%S")
+    end_utc = (end_local - timedelta(hours=10)).strftime("%Y-%m-%d %H:%M:%S")
+    cat_ids = [str(m) for m in (member_ids or []) if str(m).strip()] or [_get_category_ids()[0]]
+
+    freq_key = (frequency or "once").strip().lower()
+    is_recurring = 0
+    rule = None
+    if freq_key != "once":
+        base_rule = dict(FREQUENCY_RULES.get(freq_key, FREQUENCY_RULES["weekly"]))
+        is_recurring = 1
+        rule = {
+            "eventRecurrenceRulesId": None,
+            "recurrenceValue": base_rule["recurrenceValue"],
+            "recurrenceUnit": base_rule["recurrenceUnit"],
+            "weekDays": [start_local.isoweekday()] if base_rule.get("recurrenceUnit") == 2 else None,
+            "recurrenceMonthOption": None,
+            "recurrenceEndDatetime": None,
+        }
+
+    return {
+        "deviceId": _get_device_id(),
+        "googleCalendarId": None,
+        "title": title.strip(),
+        "eventType": 0,
+        "isAllDay": 1 if is_all_day else 0,
+        "startDatetime": start_utc,
+        "endDatetime": end_utc,
+        "isRecurring": is_recurring,
+        "eventRecurrenceRule": rule,
+        "description": (description or "").strip(),
+        "locationInfo": None,
+        "weatherInfo": None,
+        "currentCity": None,
+        "address": (address or "").strip(),
+        "userCalendarCategoryIds": cat_ids,
+        "zone": 10,
+        "apiVersion": "2.0",
+        "timeReminders": [],
+        "isAnniversary": 0,
+        "isAnniversaryPinned": 0,
+        "reminderPipelineVersion": 1,
+    }
+
+
+def create_calendar_event(
+    title: str,
+    date: str,
+    start_time: str = "09:00",
+    end_time: str = "10:00",
+    is_all_day: bool = False,
+    description: str = "",
+    address: str = "",
+    member_ids: Optional[List[str]] = None,
+    frequency: str = "once",
+) -> Dict[str, Any]:
+    payload = _build_calendar_event_payload(
+        title=title,
+        date=date,
+        start_time=start_time,
+        end_time=end_time,
+        is_all_day=is_all_day,
+        description=description,
+        address=address,
+        member_ids=member_ids,
+        frequency=frequency,
+    )
+    with httpx.Client(timeout=15) as client:
+        res = client.post(f"{API_BASE}/app/event/add", headers=_get_headers(), json=payload)
+        res.raise_for_status()
+        body = res.json()
+
+    if body.get("code") != 200:
+        raise RuntimeError(body.get("msg") or f"event/add error (code {body.get('code')})")
+    return {"ok": True, "data": body.get("data")}
+
+
+def edit_calendar_event(
+    event_id: str,
+    title: str,
+    date: str,
+    start_time: str = "09:00",
+    end_time: str = "10:00",
+    is_all_day: bool = False,
+    description: str = "",
+    address: str = "",
+    member_ids: Optional[List[str]] = None,
+    frequency: str = "once",
+    update_method: int = 1,
+    origin_event_id: Optional[str] = None,
+    origin_start_datetime: Optional[str] = None,
+    origin_end_datetime: Optional[str] = None,
+) -> Dict[str, Any]:
+    payload = _build_calendar_event_payload(
+        title=title,
+        date=date,
+        start_time=start_time,
+        end_time=end_time,
+        is_all_day=is_all_day,
+        description=description,
+        address=address,
+        member_ids=member_ids,
+        frequency=frequency,
+    )
+    target_id = str(origin_event_id) if origin_event_id else str(event_id)
+    payload["eventId"] = target_id
+    payload["updateMethod"] = int(update_method)
+    payload["originEventId"] = str(origin_event_id) if origin_event_id else None
+    payload["originStartDatetime"] = origin_start_datetime if origin_event_id else None
+    payload["originEndDatetime"] = origin_end_datetime if origin_event_id else None
+    if payload.get("eventRecurrenceRule"):
+        payload["eventRecurrenceRule"]["eventRecurrenceRulesId"] = target_id
+
+    with httpx.Client(timeout=15) as client:
+        res = client.post(f"{API_BASE}/app/event/edit/selective", headers=_get_headers(), json=payload)
+        res.raise_for_status()
+        body = res.json()
+
+    if body.get("code") != 200:
+        raise RuntimeError(body.get("msg") or f"event/edit/selective error (code {body.get('code')})")
+    return {"ok": True, "eventId": str(event_id), "data": body.get("data")}
+
+
+def delete_calendar_event(
+    event_id: str,
+    delete_method: int = 1,
+    origin_event_id: Optional[str] = None,
+    origin_start_datetime: Optional[str] = None,
+    origin_end_datetime: Optional[str] = None,
+) -> Dict[str, Any]:
+    target_id = str(origin_event_id) if origin_event_id else str(event_id)
+    payload = {
+        "eventId": target_id,
+        "deleteMethod": int(delete_method),
+        "originEventId": str(origin_event_id) if origin_event_id else None,
+        "originStartDatetime": origin_start_datetime if origin_event_id else None,
+        "originEndDatetime": origin_end_datetime if origin_event_id else None,
+    }
+    with httpx.Client(timeout=15) as client:
+        res = client.post(f"{API_BASE}/app/event/delete/selective", headers=_get_headers(), json=payload)
+        res.raise_for_status()
+        body = res.json()
+
+    if body.get("code") != 200:
+        raise RuntimeError(body.get("msg") or f"event/delete/selective error (code {body.get('code')})")
+    return {"ok": True, "eventId": str(event_id)}

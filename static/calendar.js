@@ -243,6 +243,7 @@ async function loadCalendarTab(force = false) {
     );
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || "Failed to load calendar events");
+    if (Array.isArray(data.categories) && data.categories.length) calAvailableMembers = data.categories;
     const allEvents = data.events || [];
     calTabEvents = calTabMode === "day" ? allEvents.filter(ev => ev.date === start) : allEvents;
     renderCalendarTab();
@@ -342,7 +343,11 @@ function renderCalendarTab() {
             ${desc}
             ${loc}
           </div>
-          <div style="display:flex;gap:0.3rem;flex-wrap:wrap;flex-shrink:0">${memberBadges}</div>
+          <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;flex-shrink:0">
+            ${memberBadges}
+            <button type="button" class="secondary small" title="Edit event" style="padding:0.2rem 0.45rem;opacity:0.85" onclick="openCalEventModal('${_escCal(ev.eventId)}')">✏️</button>
+            <button type="button" class="secondary small" title="Delete event" style="padding:0.2rem 0.45rem;opacity:0.8" onclick="deleteCalEvent('${_escCal(ev.eventId)}', '${_escCal((ev.title || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'"))}')">🗑️</button>
+          </div>
         </div>
       `;
     }).join("");
@@ -356,4 +361,192 @@ function renderCalendarTab() {
       </div>
     `;
   }).join("");
+}
+
+
+// =========================================================================
+// Calendar Event CRUD Modal (Create / Edit / Delete)
+// =========================================================================
+let editingCalEvent = null;
+let calAvailableMembers = [];
+
+async function _ensureCalMembers() {
+  if (calAvailableMembers.length > 0) return calAvailableMembers;
+  calAvailableMembers = [
+    { id: "2073209315899817986", name: "Dave", color: "#4DBAFD" },
+    { id: "2073609089698316289", name: "Chrissy", color: "#FF8200" },
+    { id: "2073695641271787521", name: "Zie", color: "#EF64C6" },
+    { id: "2073612763966660628", name: "Chris and Dave", color: "#17C096" },
+    { id: "2087660550443618306", name: "Uncategorized", color: "#E46E7A" },
+  ];
+  return calAvailableMembers;
+}
+
+function toggleCalAllDay() {
+  const isAllDay = document.getElementById("cal-ev-allday").checked;
+  document.getElementById("cal-ev-time-row").style.display = isAllDay ? "none" : "flex";
+}
+
+async function openCalEventModal(eventId = null) {
+  const errEl = document.getElementById("cal-modal-error");
+  errEl.style.display = "none";
+
+  editingCalEvent = eventId
+    ? calTabEvents.find(ev => String(ev.eventId) === String(eventId)) || null
+    : null;
+
+  const isEdit = Boolean(editingCalEvent);
+  document.getElementById("cal-modal-title").textContent = isEdit ? "Edit Calendar Event" : "Add Calendar Event";
+  document.getElementById("cal-save-btn").textContent = isEdit ? "Save Changes" : "Save Event";
+
+  const members = await _ensureCalMembers();
+  const selectedIds = isEdit
+    ? new Set((editingCalEvent.members || []).map(m => String(m.id)))
+    : new Set(
+        calTabMemberFilter !== "All"
+          ? [String(calTabMemberFilter)]
+          : members.length ? [String(members[0].id)] : []
+      );
+
+  const membersBox = document.getElementById("cal-ev-members");
+  membersBox.innerHTML = members.length
+    ? members.map(m => `
+        <label style="display:inline-flex;align-items:center;gap:0.35rem;padding:0.3rem 0.55rem;border-radius:6px;background:rgba(148,163,184,0.12);border-left:3px solid ${_escCal(m.color)};cursor:pointer;font-size:0.85rem">
+          <input type="checkbox" name="cal-ev-member" value="${_escCal(m.id)}" ${selectedIds.has(String(m.id)) ? "checked" : ""} />
+          ${_escCal(m.name)}
+        </label>
+      `).join("")
+    : `<span class="muted" style="font-size:0.82rem">Default calendar member will be used.</span>`;
+
+  if (isEdit) {
+    document.getElementById("cal-ev-title").value = editingCalEvent.title || "";
+    document.getElementById("cal-ev-date").value = editingCalEvent.date || _localIsoDate(calTabOffsetDays);
+    document.getElementById("cal-ev-allday").checked = Boolean(editingCalEvent.isAllDay);
+    const startPart = (editingCalEvent.startLocal || "").split(" ")[1] || "09:00";
+    const endPart = (editingCalEvent.endLocal || "").split(" ")[1] || "10:00";
+    document.getElementById("cal-ev-start").value = startPart.slice(0, 5);
+    document.getElementById("cal-ev-end").value = endPart.slice(0, 5);
+    document.getElementById("cal-ev-freq").value = editingCalEvent.isRecurring ? "weekly" : "once";
+    document.getElementById("cal-ev-address").value = editingCalEvent.address || editingCalEvent.location || "";
+    document.getElementById("cal-ev-desc").value = editingCalEvent.description || "";
+  } else {
+    document.getElementById("cal-ev-title").value = "";
+    document.getElementById("cal-ev-date").value = _localIsoDate(calTabOffsetDays);
+    document.getElementById("cal-ev-allday").checked = false;
+    document.getElementById("cal-ev-start").value = "09:00";
+    document.getElementById("cal-ev-end").value = "10:00";
+    document.getElementById("cal-ev-freq").value = "once";
+    document.getElementById("cal-ev-address").value = "";
+    document.getElementById("cal-ev-desc").value = "";
+  }
+
+  toggleCalAllDay();
+  document.getElementById("cal-event-modal").classList.add("open");
+  setTimeout(() => document.getElementById("cal-ev-title").focus(), 50);
+}
+
+function closeCalEventModal() {
+  editingCalEvent = null;
+  document.getElementById("cal-event-modal").classList.remove("open");
+}
+
+async function saveCalEvent() {
+  const errEl = document.getElementById("cal-modal-error");
+  errEl.style.display = "none";
+
+  const title = document.getElementById("cal-ev-title").value.trim();
+  const date = document.getElementById("cal-ev-date").value;
+  if (!title) {
+    errEl.textContent = "Please enter an event title.";
+    errEl.style.display = "block";
+    return;
+  }
+  if (!date) {
+    errEl.textContent = "Please pick a date.";
+    errEl.style.display = "block";
+    return;
+  }
+
+  const isAllDay = document.getElementById("cal-ev-allday").checked;
+  const startTime = document.getElementById("cal-ev-start").value || "09:00";
+  const endTime = document.getElementById("cal-ev-end").value || "10:00";
+  const frequency = document.getElementById("cal-ev-freq").value || "once";
+  const address = document.getElementById("cal-ev-address").value.trim();
+  const description = document.getElementById("cal-ev-desc").value.trim();
+  const memberIds = Array.from(document.querySelectorAll('input[name="cal-ev-member"]:checked')).map(el => el.value);
+  if (memberIds.length === 0) {
+    errEl.textContent = "Please select at least one calendar.";
+    errEl.style.display = "block";
+    return;
+  }
+
+  const isEdit = Boolean(editingCalEvent);
+  const btn = document.getElementById("cal-save-btn");
+  btn.disabled = true;
+  btn.textContent = "Saving...";
+
+  try {
+    const url = isEdit
+      ? `/api/calendar/events/${encodeURIComponent(editingCalEvent.eventId)}`
+      : "/api/calendar/events";
+    const method = isEdit ? "PUT" : "POST";
+
+    const res = await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title,
+        date,
+        start_time: startTime,
+        end_time: endTime,
+        is_all_day: isAllDay,
+        description,
+        address,
+        member_ids: memberIds.length ? memberIds : null,
+        frequency,
+        update_method: 1,
+        origin_event_id: isEdit ? (editingCalEvent.originEventId || null) : null,
+        origin_start_datetime: isEdit ? (editingCalEvent.startUtc || null) : null,
+        origin_end_datetime: isEdit ? (editingCalEvent.endUtc || null) : null,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Failed to save event");
+
+    closeCalEventModal();
+    await loadCalendarTab(true);
+    loadCalendarBanner(true);
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.style.display = "block";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = isEdit ? "Save Changes" : "Save Event";
+  }
+}
+
+async function deleteCalEvent(eventId, title) {
+  if (!confirm(`Delete "${title}" from Dragon Touch Calendar?`)) return;
+  const errEl = document.getElementById("cal-error");
+  errEl.style.display = "none";
+
+  try {
+    const evObj = calTabEvents.find(ev => String(ev.eventId) === String(eventId));
+    const params = new URLSearchParams({ delete_method: "1" });
+    if (evObj && evObj.originEventId) {
+      params.set("origin_event_id", evObj.originEventId);
+      if (evObj.startUtc) params.set("origin_start_datetime", evObj.startUtc);
+      if (evObj.endUtc) params.set("origin_end_datetime", evObj.endUtc);
+    }
+    const res = await fetch(`/api/calendar/events/${encodeURIComponent(eventId)}?${params.toString()}`, {
+      method: "DELETE",
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Failed to delete event");
+    await loadCalendarTab(true);
+    loadCalendarBanner(true);
+  } catch (err) {
+    errEl.textContent = `Could not delete event: ${err.message}`;
+    errEl.style.display = "block";
+  }
 }

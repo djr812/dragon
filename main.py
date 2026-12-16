@@ -781,6 +781,87 @@ def get_calendar_events(start_date: Optional[str] = None, end_date: Optional[str
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+class CalendarEventPayload(BaseModel):
+    title: str
+    date: str
+    start_time: str = "09:00"
+    end_time: str = "10:00"
+    is_all_day: bool = False
+    description: str = ""
+    address: str = ""
+    member_ids: Optional[List[str]] = None
+    frequency: str = "once"
+    update_method: int = 1
+    origin_event_id: Optional[str] = None
+    origin_start_datetime: Optional[str] = None
+    origin_end_datetime: Optional[str] = None
+
+
+@app.post("/api/calendar/events")
+def create_calendar_event(payload: CalendarEventPayload):
+    if not payload.title.strip():
+        raise HTTPException(status_code=400, detail="Title is required")
+    try:
+        return ecalendar.create_calendar_event(
+            title=payload.title,
+            date=payload.date,
+            start_time=payload.start_time,
+            end_time=payload.end_time,
+            is_all_day=payload.is_all_day,
+            description=payload.description,
+            address=payload.address,
+            member_ids=payload.member_ids,
+            frequency=payload.frequency,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.put("/api/calendar/events/{event_id}")
+def edit_calendar_event(event_id: str, payload: CalendarEventPayload):
+    if not payload.title.strip():
+        raise HTTPException(status_code=400, detail="Title is required")
+    try:
+        return ecalendar.edit_calendar_event(
+            event_id=event_id,
+            title=payload.title,
+            date=payload.date,
+            start_time=payload.start_time,
+            end_time=payload.end_time,
+            is_all_day=payload.is_all_day,
+            description=payload.description,
+            address=payload.address,
+            member_ids=payload.member_ids,
+            frequency=payload.frequency,
+            update_method=payload.update_method,
+            origin_event_id=payload.origin_event_id,
+            origin_start_datetime=payload.origin_start_datetime,
+            origin_end_datetime=payload.origin_end_datetime,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.delete("/api/calendar/events/{event_id}")
+def delete_calendar_event(
+    event_id: str,
+    delete_method: int = 1,
+    origin_event_id: Optional[str] = None,
+    origin_start_datetime: Optional[str] = None,
+    origin_end_datetime: Optional[str] = None,
+):
+    try:
+        return ecalendar.delete_calendar_event(
+            event_id=event_id,
+            delete_method=delete_method,
+            origin_event_id=origin_event_id,
+            origin_start_datetime=origin_start_datetime,
+            origin_end_datetime=origin_end_datetime,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 @app.get("/api/rewards")
 def get_rewards():
     try:
