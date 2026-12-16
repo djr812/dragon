@@ -103,17 +103,29 @@ function renderRewardsList() {
     return;
   }
 
+  // Sort active rewards above redeemed rewards
+  flat.sort((a, b) => Number(a.isExchanged || 0) - Number(b.isExchanged || 0));
+
   listEl.innerHTML = `<ul>` + flat.map(r => {
+    const isRedeemed = Number(r.isExchanged || 0) === 1;
     const cost = Math.max(1, Number(r.exchangeQuantity || 1));
     const pct = Math.min(100, Math.round((r.memberStars / cost) * 100));
-    const canRedeem = r.memberStars >= cost;
+    const canRedeem = !isRedeemed && r.memberStars >= cost;
     const emoji = r.emoji ? `${escapeHtml(r.emoji)} ` : "";
-    const statusBadge = canRedeem
-      ? `<span class="badge" style="background:#065f46;color:#d1fae5">Ready!</span>`
-      : `<span class="badge">${pct}%</span>`;
+
+    const statusBadge = isRedeemed
+      ? `<span class="badge" style="background:#334155;color:#94a3b8">✓ Redeemed${r.exchangedTime ? " · " + escapeHtml(r.exchangedTime.slice(0, 10)) : ""}</span>`
+      : (canRedeem
+          ? `<span class="badge" style="background:#065f46;color:#d1fae5">Ready!</span>`
+          : `<span class="badge">${pct}%</span>`);
+
+    const progressBar = isRedeemed ? "" : `
+        <div style="background:#1e293b;border-radius:999px;height:6px;overflow:hidden">
+          <div style="width:${pct}%;height:100%;background:${canRedeem ? "#10b981" : escapeHtml(r.memberColor)};transition:width 0.25s"></div>
+        </div>`;
 
     return `
-      <li class="item" style="flex-direction:column;align-items:stretch;gap:0.45rem">
+      <li class="item ${isRedeemed ? "checked" : ""}" style="flex-direction:column;align-items:stretch;gap:0.45rem">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem">
           <div class="item-main" onclick="openRewardModal('${escapeHtml(r.id)}', '${escapeHtml(r.memberId)}')">
             <span class="item-text">
@@ -124,12 +136,11 @@ function renderRewardsList() {
             </span>
           </div>
           <div class="item-actions">
+            ${canRedeem ? `<button type="button" class="pantry-btn set" title="Redeem this reward" onclick="redeemReward('${escapeHtml(r.id)}')">★ Redeem</button>` : ""}
             <button type="button" class="icon-btn" title="Edit reward" onclick="openRewardModal('${escapeHtml(r.id)}', '${escapeHtml(r.memberId)}')">✎</button>
           </div>
         </div>
-        <div style="background:#1e293b;border-radius:999px;height:6px;overflow:hidden">
-          <div style="width:${pct}%;height:100%;background:${canRedeem ? "#10b981" : escapeHtml(r.memberColor)};transition:width 0.25s"></div>
-        </div>
+        ${progressBar}
       </li>
     `;
   }).join("") + `</ul>`;
@@ -337,6 +348,36 @@ async function deleteReward() {
     loadRewardsTab();
   } catch (err) {
     errBox.textContent = `Could not delete reward: ${err.message}`;
+    errBox.style.display = "block";
+  }
+}
+
+
+async function redeemReward(rewardId) {
+  let found = null;
+  for (const m of rewardsData) {
+    const match = (m.rewardList || []).find(r => String(r.id) === String(rewardId));
+    if (match) {
+      found = { ...match, memberName: m.categoryName };
+      break;
+    }
+  }
+  const title = found ? found.title : "this reward";
+  const cost = found ? Number(found.exchangeQuantity || 0) : 0;
+  const who = found ? found.memberName : "this member";
+
+  if (!confirm(`Redeem "${title}" for ${who} (-${cost} ★)?`)) return;
+
+  const errBox = document.getElementById("rewards-error");
+  errBox.style.display = "none";
+  try {
+    const res = await fetch(`/api/rewards/${encodeURIComponent(rewardId)}/redeem`, { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Failed to redeem reward");
+    showToast(`Redeemed "${title}" (-${cost} ★)`, false);
+    loadRewardsTab();
+  } catch (err) {
+    errBox.textContent = `Could not redeem reward: ${err.message}`;
     errBox.style.display = "block";
   }
 }
