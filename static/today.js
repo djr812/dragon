@@ -149,11 +149,12 @@ function _renderTodayMeals(result, today) {
   }
   el.innerHTML = todaysMeals.map(m => {
     const label = m.category_name || m.categoryName || m.meal_type || "Meal";
-    const title = m.title || m.recipe_name || m.mealName || m.name || "Planned meal";
+    const title = m.recipeName || m.title || m.recipe_name || m.mealName || m.name || "Planned meal";
+    const remark = m.mealRemark ? ` <span class="muted" style="font-size:0.82rem">(${_escToday(m.mealRemark)})</span>` : "";
     return `
       <div style="padding:0.35rem 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:0.9rem">
         <span class="muted" style="font-size:0.8rem;text-transform:uppercase;margin-right:0.4rem">${_escToday(label)}</span>
-        <strong>${_escToday(title)}</strong>
+        <strong>${_escToday(title)}</strong>${remark}
       </div>
     `;
   }).join("");
