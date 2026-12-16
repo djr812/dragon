@@ -1339,3 +1339,108 @@ def download_user_report_pdf(user_id: int, days: int = 7):
         media_type="application/pdf",
         headers={"Content-Disposition": f'inline; filename="{filename}"'},
     )
+
+
+# =========================================================================
+# Dragon Touch Lists API
+# =========================================================================
+class ListPayload(BaseModel):
+    listName: str
+    listColor: str = "#4DBAFD"
+    listLogo: str = "SUN WITH FACE"
+
+
+class ListItemCreate(BaseModel):
+    title: str
+
+
+class ListItemUpdate(BaseModel):
+    title: str
+    content: str = ""
+
+
+class ListItemCompletion(BaseModel):
+    isCompleted: bool
+
+
+@app.get("/api/lists")
+def api_get_lists(include_grocery: bool = False):
+    try:
+        lists = ecalendar.fetch_lists()
+        if not include_grocery:
+            lists = [lst for lst in lists if not lst["isGrocery"]]
+        return {"lists": lists}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/lists", status_code=201)
+def api_create_list(payload: ListPayload):
+    if not payload.listName.strip():
+        raise HTTPException(status_code=400, detail="List name is required")
+    try:
+        return ecalendar.create_list(payload.listName, payload.listColor, payload.listLogo)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.put("/api/lists/{list_id}")
+def api_edit_list(list_id: str, payload: ListPayload):
+    if not payload.listName.strip():
+        raise HTTPException(status_code=400, detail="List name is required")
+    try:
+        return ecalendar.edit_list(list_id, payload.listName, payload.listColor, payload.listLogo)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.delete("/api/lists/{list_id}")
+def api_delete_list(list_id: str):
+    try:
+        return ecalendar.delete_list(list_id)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/api/lists/{list_id}/items")
+def api_get_list_items(list_id: str):
+    try:
+        return {"items": ecalendar.fetch_list_items(list_id)}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/lists/{list_id}/items", status_code=201)
+def api_add_list_item(list_id: str, payload: ListItemCreate):
+    if not payload.title.strip():
+        raise HTTPException(status_code=400, detail="Item title is required")
+    try:
+        return ecalendar.add_list_item(list_id, payload.title)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.put("/api/lists/items/{item_id}")
+def api_edit_list_item(item_id: str, payload: ListItemUpdate):
+    if not payload.title.strip():
+        raise HTTPException(status_code=400, detail="Item title is required")
+    try:
+        return ecalendar.edit_list_item(item_id, payload.title, payload.content)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.put("/api/lists/items/{item_id}/completion")
+def api_toggle_list_item(item_id: str, payload: ListItemCompletion):
+    try:
+        return ecalendar.toggle_list_item_completion(item_id, payload.isCompleted)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.delete("/api/lists/items/{item_id}")
+def api_delete_list_item(item_id: str):
+    try:
+        return ecalendar.delete_list_items([item_id])
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))

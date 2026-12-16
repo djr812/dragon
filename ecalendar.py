@@ -1067,3 +1067,139 @@ def delete_calendar_event(
     if body.get("code") != 200:
         raise RuntimeError(body.get("msg") or f"event/delete/selective error (code {body.get('code')})")
     return {"ok": True, "eventId": str(event_id)}
+
+
+# =========================================================================
+# Dragon Touch Lists CRUD
+# =========================================================================
+def _check_dt_response(res: httpx.Response, action: str) -> Dict[str, Any]:
+    res.raise_for_status()
+    data = res.json()
+    code = data.get("code")
+    if code is not None and code != 200:
+        raise RuntimeError(f"Dragon Touch {action} failed (code {code}): {data.get('msg') or data}")
+    return data
+
+
+def fetch_lists() -> List[Dict[str, Any]]:
+    payload = {
+        "deviceId": _get_device_id(),
+        "pageSize": 1000,
+    }
+    with httpx.Client(timeout=15) as client:
+        res = client.post(f"{API_BASE}/app/user/list/list", headers=_get_headers(), json=payload)
+    data = _check_dt_response(res, "fetch_lists")
+    rows = data.get("rows") or (data.get("data") or {}).get("rows") or []
+    result = []
+    for row in rows:
+        name = (row.get("listName") or "").strip()
+        result.append({
+            "listId": str(row.get("listId")),
+            "listName": name,
+            "listColor": row.get("listColor") or "#4DBAFD",
+            "listLogo": row.get("listLogo") or "SUN WITH FACE",
+            "listCount": int(row.get("listCount") or 0),
+            "canDelete": bool(row.get("canDelete", 1)),
+            "isGrocery": name.lower() in ("grocery list", "groceries"),
+        })
+    return result
+
+
+def create_list(list_name: str, list_color: str = "#4DBAFD", list_logo: str = "SUN WITH FACE") -> Dict[str, Any]:
+    payload = {
+        "deviceId": _get_device_id(),
+        "listName": list_name.strip(),
+        "listColor": list_color or "#4DBAFD",
+        "listLogo": list_logo or "SUN WITH FACE",
+    }
+    with httpx.Client(timeout=15) as client:
+        res = client.post(f"{API_BASE}/app/user/list", headers=_get_headers(), json=payload)
+    return _check_dt_response(res, "create_list")
+
+
+def edit_list(list_id: str, list_name: str, list_color: str = "#4DBAFD", list_logo: str = "SUN WITH FACE") -> Dict[str, Any]:
+    payload = {
+        "listId": str(list_id),
+        "deviceId": _get_device_id(),
+        "listName": list_name.strip(),
+        "listColor": list_color or "#4DBAFD",
+        "listLogo": list_logo or "SUN WITH FACE",
+    }
+    with httpx.Client(timeout=15) as client:
+        res = client.post(f"{API_BASE}/app/user/list/edit", headers=_get_headers(), json=payload)
+    return _check_dt_response(res, "edit_list")
+
+
+def delete_list(list_id: str) -> Dict[str, Any]:
+    payload = {"value": [str(list_id)]}
+    with httpx.Client(timeout=15) as client:
+        res = client.post(f"{API_BASE}/app/user/list/delete", headers=_get_headers(), json=payload)
+    return _check_dt_response(res, "delete_list")
+
+
+def fetch_list_items(list_id: str) -> List[Dict[str, Any]]:
+    with httpx.Client(timeout=15) as client:
+        res = client.get(f"{API_BASE}/app/lists/{list_id}/items", headers=_get_headers())
+    data = _check_dt_response(res, "fetch_list_items")
+    rows = (data.get("data") or {}).get("rows") or data.get("rows") or []
+    items = []
+    for row in rows:
+        is_done = bool(
+            row.get("isCompleted")
+            or row.get("completed")
+            or row.get("completedStatus") == 1
+            or row.get("status") == 1
+        )
+        items.append({
+            "itemId": str(row.get("listItemId") or row.get("id")),
+            "listId": str(row.get("listId") or list_id),
+            "title": (row.get("itemName") or row.get("title") or "").strip(),
+            "content": row.get("content") or "",
+            "isCompleted": is_done,
+            "sortOrder": row.get("sortOrder"),
+        })
+    return items
+
+
+def add_list_item(list_id: str, title: str) -> Dict[str, Any]:
+    payload = {
+        "listId": str(list_id),
+        "title": title.strip(),
+        "remindTimeInMinutes": [],
+    }
+    with httpx.Client(timeout=15) as client:
+        res = client.post(f"{API_BASE}/app/lists/items", headers=_get_headers(), json=payload)
+    return _check_dt_response(res, "add_list_item")
+
+
+def edit_list_item(item_id: str, title: str, content: str = "") -> Dict[str, Any]:
+    payload = {
+        "title": title.strip(),
+        "content": content or "",
+        "remindTimeInMinutes": [],
+        "attachments": [],
+        "subTaskListItemIds": [],
+        "triggerTime": "",
+    }
+    with httpx.Client(timeout=15) as client:
+        res = client.put(f"{API_BASE}/app/lists/items/{item_id}", headers=_get_headers(), json=payload)
+    return _check_dt_response(res, "edit_list_item")
+
+
+def toggle_list_item_completion(item_id: str, is_completed: bool) -> Dict[str, Any]:
+    payload = {"isCompleted": bool(is_completed)}
+    with httpx.Client(timeout=15) as client:
+        res = client.put(f"{API_BASE}/app/lists/items/{item_id}/completion", headers=_get_headers(), json=payload)
+    return _check_dt_response(res, "toggle_list_item_completion")
+
+
+def delete_list_items(item_ids: List[str]) -> Dict[str, Any]:
+    parsed_ids = [int(i) if str(i).isdigit() else str(i) for i in item_ids]
+    with httpx.Client(timeout=15) as client:
+        res = client.request(
+            "DELETE",
+            f"{API_BASE}/app/lists/items/batch",
+            headers=_get_headers(),
+            json=parsed_ids,
+        )
+    return _check_dt_response(res, "delete_list_items")

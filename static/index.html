@@ -14,6 +14,7 @@
     <nav>
       <button id="tab-today" class="active" onclick="showTab('today')">Today</button>
       <button id="tab-groceries" onclick="showTab('groceries')">Groceries</button>
+      <button id="tab-lists" onclick="showTab('lists')">Lists</button>
       <button id="tab-calendar" onclick="showTab('calendar')">Calendar</button>
       <button id="tab-chores" onclick="showTab('chores')">Chores &amp; Targets</button>
       <button id="tab-cleaning" onclick="showTab('cleaning')">Cleaning</button>
@@ -124,7 +125,37 @@
       </div>
     </section>
 
-    <section id="view-calendar" style="display:none">
+        <section id="view-lists" style="display:none">
+      <div class="card">
+        <div class="card-header">
+          <h2 style="margin:0">📝 Lists</h2>
+          <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap">
+            <label class="muted" style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.82rem;cursor:pointer;margin:0">
+              <input type="checkbox" onchange="toggleShowGroceryList(this.checked)" />
+              Show Grocery List
+            </label>
+            <button type="button" class="small" onclick="promptCreateList()">+ New List</button>
+          </div>
+        </div>
+        <div id="lists-selector" style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-top:0.5rem"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 id="active-list-title" style="margin:0">Select a List</h3>
+          <div id="active-list-actions" style="display:flex;gap:0.35rem"></div>
+        </div>
+
+        <form id="add-list-item-form" onsubmit="addNewListItem(event)" style="display:none;gap:0.5rem;margin:0.75rem 0">
+          <input id="new-list-item-input" type="text" placeholder="Add an item..." style="flex:1" required />
+          <button type="submit">Add</button>
+        </form>
+
+        <div id="lists-items-body"><p class="muted" style="margin:0">Select a list above.</p></div>
+      </div>
+    </section>
+
+<section id="view-calendar" style="display:none">
       <div class="card">
         <div class="card-header">
           <div>
@@ -596,7 +627,7 @@
     <button id="undo-toast-btn" type="button" class="primary small" onclick="undoLastCheck()">Undo</button>
   </div>
 
-  <script src="/static/core.js?v=12"></script>
+  <script src="/static/core.js?v=13"></script>
   <script src="/static/groceries.js?v=2"></script>
   <script src="/static/chores.js?v=6"></script>
   <!-- Add / Edit Reward Modal -->
@@ -689,6 +720,7 @@
   <script src="/static/meals.js?v=2"></script>
   <script src="/static/calendar.js?v=15"></script>
   <script src="/static/today.js?v=3"></script>
+  <script src="/static/lists.js?v=1"></script>
   <script>
     populateSelects();
     loadTodayTab();

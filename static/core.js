@@ -41,7 +41,7 @@ function showToast(text, showUndoBtn = false) {
 }
 
 function showTab(tab) {
-  const tabs = ["today", "groceries", "calendar", "chores", "cleaning", "meals", "rewards"];
+  const tabs = ["today", "groceries", "lists", "calendar", "chores", "cleaning", "meals", "rewards"];
   for (const t of tabs) {
     const view = document.getElementById(`view-${t}`);
     const btn = document.getElementById(`tab-${t}`);
@@ -51,6 +51,7 @@ function showTab(tab) {
 
   if (tab === "today" && typeof loadTodayTab === "function") loadTodayTab(true);
   if (tab === "groceries") loadGroceries();
+  if (tab === "lists" && typeof loadListsTab === "function") loadListsTab(true);
   if (tab === "calendar" && typeof loadCalendarTab === "function") loadCalendarTab();
   if (tab === "chores") {
     loadECalendarChores();
