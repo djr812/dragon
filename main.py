@@ -532,6 +532,45 @@ def create_ecalendar_task(payload: ECalendarTaskCreate):
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+class ECalendarTaskEdit(BaseModel):
+    title: str
+    description: str = ""
+    frequency: str = "daily"
+    stars: int = 1
+    member_id: Optional[str] = None
+    start_date: Optional[str] = None
+    task_mode: int = 0
+    routine_period: Optional[int] = None
+    routine_source_event_id: Optional[str] = None
+    routine_instance_date: Optional[str] = None
+    version: int = 1
+    update_method: int = 1
+
+
+@app.put("/api/ecalendar/tasks/{event_id}")
+def edit_ecalendar_task(event_id: str, payload: ECalendarTaskEdit):
+    if not payload.title.strip():
+        raise HTTPException(status_code=400, detail="Title is required")
+    try:
+        return ecalendar.edit_task(
+            event_id=event_id,
+            title=payload.title,
+            description=payload.description,
+            frequency=payload.frequency,
+            stars=payload.stars,
+            member_id=payload.member_id,
+            start_date=payload.start_date,
+            task_mode=payload.task_mode,
+            routine_period=payload.routine_period,
+            routine_source_event_id=payload.routine_source_event_id,
+            routine_instance_date=payload.routine_instance_date,
+            version=payload.version,
+            update_method=payload.update_method,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 @app.delete("/api/ecalendar/tasks/{event_id}")
 def delete_ecalendar_task(
     event_id: str,

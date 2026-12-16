@@ -2,6 +2,7 @@ let ecalData = { date: "", members: [], tasks: [] };
 let selectedMemberId = "All";
 let selectedTaskType = "all"; // "all" | "routines" | "chores"
 let choreDateOffset = 0;
+let editingECalTask = null;
 
 const ROUTINE_PERIODS = {
   1: { label: "Morning Routine", icon: "☀️", order: 1 },
@@ -11,6 +12,16 @@ const ROUTINE_PERIODS = {
 
 function getRoutineMeta(period) {
   return ROUTINE_PERIODS[Number(period)] || { label: "Routine", icon: "🔁", order: 99 };
+}
+
+function guessFreqValue(recurrenceText) {
+  const s = (recurrenceText || "").toLowerCase();
+  if (!s) return "once";
+  if (s.includes("daily") || s.includes("every day")) return "daily";
+  if (s.includes("fortnight") || s.includes("2 week")) return "fortnightly";
+  if (s.includes("week")) return "weekly";
+  if (s.includes("month")) return "monthly";
+  return "daily";
 }
 
 function shiftChoreDate(delta) {
@@ -38,35 +49,62 @@ function toggleRoutinePeriodField() {
   document.getElementById("ecal-routine-period-wrap").style.display = isRoutine ? "block" : "none";
 }
 
-function openECalTaskModal() {
+function openECalTaskModal(eventId = null, taskMode = 0) {
   const errBox = document.getElementById("ecal-modal-error");
   errBox.style.display = "none";
 
-  // Pre-select Routine if user is currently viewing Routines filter
-  document.getElementById("ecal-task-mode").value = selectedTaskType === "routines" ? "1" : "0";
-  document.getElementById("ecal-routine-period").value = "1";
-  toggleRoutinePeriodField();
+  editingECalTask = eventId
+    ? (ecalData.tasks || []).find(t => t.eventId === eventId && Number(t.taskMode) === Number(taskMode)) || null
+    : null;
 
-  document.getElementById("ecal-task-title").value = "";
-  document.getElementById("ecal-task-desc").value = "";
-  document.getElementById("ecal-task-freq").value = "daily";
-  document.getElementById("ecal-task-stars").value = "1";
+  const isEdit = Boolean(editingECalTask);
+  const modeSelect = document.getElementById("ecal-task-mode");
+  const titleEl = document.getElementById("ecal-modal-title");
+  const saveBtn = document.getElementById("ecal-save-btn");
 
   const memberSelect = document.getElementById("ecal-task-member");
   const members = ecalData.members || [];
   memberSelect.innerHTML = members.length
     ? members.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`).join("")
     : `<option value="">Default Member</option>`;
-  if (selectedMemberId !== "All" && members.some(m => m.id === selectedMemberId)) {
-    memberSelect.value = selectedMemberId;
+
+  if (isEdit) {
+    const isRoutine = Number(editingECalTask.taskMode) === 1;
+    titleEl.textContent = isRoutine ? "Edit Routine" : "Edit Chore";
+    saveBtn.textContent = "Save Changes";
+    modeSelect.value = isRoutine ? "1" : "0";
+    modeSelect.disabled = true;
+    document.getElementById("ecal-routine-period").value = String(editingECalTask.routinePeriod || 1);
+    document.getElementById("ecal-task-title").value = editingECalTask.title || "";
+    document.getElementById("ecal-task-desc").value = editingECalTask.description || "";
+    document.getElementById("ecal-task-freq").value = guessFreqValue(editingECalTask.recurrence);
+    document.getElementById("ecal-task-stars").value = String(editingECalTask.starCount ?? 1);
+    const primaryId = editingECalTask.primaryMemberId || (editingECalTask.members && editingECalTask.members[0] && editingECalTask.members[0].id);
+    if (primaryId && members.some(m => m.id === primaryId)) {
+      memberSelect.value = primaryId;
+    }
+  } else {
+    titleEl.textContent = "Add Chore or Routine";
+    saveBtn.textContent = "Save to Board";
+    modeSelect.value = selectedTaskType === "routines" ? "1" : "0";
+    modeSelect.disabled = false;
+    document.getElementById("ecal-routine-period").value = "1";
+    document.getElementById("ecal-task-title").value = "";
+    document.getElementById("ecal-task-desc").value = "";
+    document.getElementById("ecal-task-freq").value = "daily";
+    document.getElementById("ecal-task-stars").value = "1";
+    if (selectedMemberId !== "All" && members.some(m => m.id === selectedMemberId)) {
+      memberSelect.value = selectedMemberId;
+    }
   }
 
-  const modal = document.getElementById("ecal-task-modal");
-  modal.classList.add("open");
+  toggleRoutinePeriodField();
+  document.getElementById("ecal-task-modal").classList.add("open");
   setTimeout(() => document.getElementById("ecal-task-title").focus(), 50);
 }
 
 function closeECalTaskModal() {
+  editingECalTask = null;
   document.getElementById("ecal-task-modal").classList.remove("open");
 }
 
@@ -87,28 +125,47 @@ async function saveECalTask() {
   const freq = document.getElementById("ecal-task-freq").value || "daily";
   const stars = Number(document.getElementById("ecal-task-stars").value || 0);
   const desc = document.getElementById("ecal-task-desc").value.trim();
+  const isEdit = Boolean(editingECalTask);
 
   const btn = document.getElementById("ecal-save-btn");
   btn.disabled = true;
   btn.textContent = "Saving...";
 
   try {
-    const res = await fetch("/api/ecalendar/tasks", {
-      method: "POST",
+    const payload = {
+      title,
+      description: desc,
+      frequency: freq,
+      stars,
+      member_id: memberId,
+      start_date: getLocalDateStr(choreDateOffset),
+      task_mode: taskMode,
+      routine_period: routinePeriod,
+    };
+
+    let url = "/api/ecalendar/tasks";
+    let method = "POST";
+
+    if (isEdit) {
+      url = `/api/ecalendar/tasks/${encodeURIComponent(editingECalTask.eventId)}`;
+      method = "PUT";
+      payload.version = Number(editingECalTask.version || 1);
+      payload.update_method = 1;
+      if (editingECalTask.routineSourceEventId) {
+        payload.routine_source_event_id = String(editingECalTask.routineSourceEventId);
+      }
+      if (editingECalTask.routineInstanceDate) {
+        payload.routine_instance_date = String(editingECalTask.routineInstanceDate);
+      }
+    }
+
+    const res = await fetch(url, {
+      method,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title,
-        description: desc,
-        frequency: freq,
-        stars,
-        member_id: memberId,
-        start_date: getLocalDateStr(choreDateOffset),
-        task_mode: taskMode,
-        routine_period: routinePeriod,
-      }),
+      body: JSON.stringify(payload),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Failed to create task");
+    if (!res.ok) throw new Error(data.detail || "Failed to save task");
     closeECalTaskModal();
     await loadECalendarChores();
   } catch (err) {
@@ -116,7 +173,7 @@ async function saveECalTask() {
     errBox.style.display = "block";
   } finally {
     btn.disabled = false;
-    btn.textContent = "Save to Board";
+    btn.textContent = isEdit ? "Save Changes" : "Save to Board";
   }
 }
 
@@ -190,7 +247,10 @@ function renderTaskRow(t) {
           ${subParts.length ? `<div class="time-label">${escapeHtml(subParts.join(" · "))}</div>` : ""}
         </div>
       </div>
-      <button type="button" class="secondary small" title="Delete from Dragon Touch" style="margin-left:0.5rem;padding:0.25rem 0.45rem;opacity:0.75" onclick="event.stopPropagation(); deleteECalendarTask('${escapeHtml(t.eventId)}', '${escapeHtml(safeTitle)}', ${Number(t.taskMode)})">🗑️</button>
+      <div style="display:flex;gap:0.3rem;margin-left:0.5rem;flex-shrink:0">
+        <button type="button" class="secondary small" title="Edit on Dragon Touch" style="padding:0.25rem 0.45rem;opacity:0.8" onclick="event.stopPropagation(); openECalTaskModal('${escapeHtml(t.eventId)}', ${Number(t.taskMode)})">✏️</button>
+        <button type="button" class="secondary small" title="Delete from Dragon Touch" style="padding:0.25rem 0.45rem;opacity:0.75" onclick="event.stopPropagation(); deleteECalendarTask('${escapeHtml(t.eventId)}', '${escapeHtml(safeTitle)}', ${Number(t.taskMode)})">🗑️</button>
+      </div>
     </li>
   `;
 }
