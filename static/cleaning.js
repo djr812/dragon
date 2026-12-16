@@ -173,6 +173,14 @@ function renderCleaningTasks() {
           const rows = byParent[pKey].map(t => {
             const isActive = t.is_active === 1;
             const isSynced = Boolean(t.ecalendar_event_id);
+            const todayIso = new Date().toLocaleDateString("en-CA");
+            const isDeferred = Boolean(t.deferred_until && t.deferred_until > todayIso);
+            let deferBadge = "";
+            if (isDeferred) {
+              const [dy, dm, dd] = t.deferred_until.split("-").map(Number);
+              const dLabel = new Date(dy, dm - 1, dd).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" });
+              deferBadge = `<span class="badge" style="background:#92400e;color:#fef3c7">⏭️ Deferred until ${escapeHtml(dLabel)}</span>`;
+            }
             const starBadge = t.stars ? `<span class="badge star">★ ${t.stars}</span>` : "";
             const freqBadge = `<span class="badge">${escapeHtml(capitalize(t.frequency))}</span>`;
             const assigned = t.assigned_member_id ? memberMap[t.assigned_member_id] : null;
@@ -184,9 +192,9 @@ function renderCleaningTasks() {
               : `<button type="button" class="aisle-btn" title="Push to Dragon Touch wall board" onclick="pushCleaningTask(${t.id})">↑ Board</button>`;
             const toggleBtn = `<button type="button" class="pantry-btn ${isActive ? "set" : ""}" onclick="toggleCleaningTask(${t.id})">${isActive ? "✓ Active" : "Paused"}</button>`;
             return `
-              <li class="item ${isActive ? "" : "checked"}">
+              <li class="item ${isActive ? "" : "checked"}" style="${isDeferred ? "opacity:0.72" : ""}">
                 <div class="item-main" onclick="openCleaningModal(${t.id})">
-                  <span class="item-text">${escapeHtml(t.title)}${starBadge}${freqBadge}${memberBadge}</span>
+                  <span class="item-text">${escapeHtml(t.title)}${deferBadge}${starBadge}${freqBadge}${memberBadge}</span>
                 </div>
                 <div class="item-actions">
                   ${syncBtn}
