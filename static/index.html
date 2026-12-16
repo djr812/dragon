@@ -77,7 +77,8 @@
             <button class="secondary small" onclick="shiftChoreDate(-1)">←</button>
             <button id="chore-date-label" class="secondary small" onclick="resetChoreDate()">Today</button>
             <button class="secondary small" onclick="shiftChoreDate(1)">→</button>
-            <button class="primary small" onclick="loadECalendarChores()">Refresh</button>
+            <button type="button" class="secondary small" onclick="loadECalendarChores()">Refresh</button>
+            <button type="button" class="primary small" onclick="openECalTaskModal()">+ Add Task</button>
           </div>
         </div>
         <div id="ecal-error" class="error-banner" style="display:none"></div>
@@ -170,6 +171,62 @@
   </main>
 
   <!-- Cleaning Chore Create / Edit Modal -->
+  <div id="ecal-task-modal" class="modal-backdrop" onclick="if(event.target===this) closeECalTaskModal()">
+    <div class="modal">
+      <h3>Add Chore or Routine</h3>
+      <div id="ecal-modal-error" class="error-banner" style="display:none"></div>
+      <div class="row">
+        <div class="field" style="flex:1;margin-bottom:0">
+          <label for="ecal-task-mode">Type</label>
+          <select id="ecal-task-mode" onchange="toggleRoutinePeriodField()">
+            <option value="0">📋 Chore</option>
+            <option value="1">🔁 Routine</option>
+          </select>
+        </div>
+        <div id="ecal-routine-period-wrap" class="field" style="flex:1;margin-bottom:0;display:none">
+          <label for="ecal-routine-period">Time of Day</label>
+          <select id="ecal-routine-period">
+            <option value="1">☀️ Morning</option>
+            <option value="2">🌤️ Afternoon</option>
+            <option value="3">🌙 Evening</option>
+          </select>
+        </div>
+      </div>
+      <div class="field" style="margin-top:0.75rem">
+        <label for="ecal-task-title">Title</label>
+        <input id="ecal-task-title" placeholder="e.g. Take a shower, Empty dishwasher" onkeydown="if(event.key==='Enter') saveECalTask()" />
+      </div>
+      <div class="field">
+        <label for="ecal-task-desc">Notes (optional)</label>
+        <input id="ecal-task-desc" placeholder="e.g. Quick reminder or detail" />
+      </div>
+      <div class="row">
+        <div class="field" style="flex:1;margin-bottom:0">
+          <label for="ecal-task-member">Member</label>
+          <select id="ecal-task-member"></select>
+        </div>
+        <div class="field" style="flex:1;margin-bottom:0">
+          <label for="ecal-task-freq">Frequency</label>
+          <select id="ecal-task-freq">
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="fortnightly">Fortnightly</option>
+            <option value="monthly">Monthly</option>
+            <option value="once">Once (No Repeat)</option>
+          </select>
+        </div>
+        <div class="field" style="width:90px;margin-bottom:0">
+          <label for="ecal-task-stars">Stars</label>
+          <input id="ecal-task-stars" type="number" min="0" max="20" value="1" />
+        </div>
+      </div>
+      <div class="modal-actions" style="display:flex;justify-content:flex-end;gap:0.5rem;margin-top:1rem">
+        <button type="button" class="secondary" onclick="closeECalTaskModal()">Cancel</button>
+        <button type="button" id="ecal-save-btn" class="primary" onclick="saveECalTask()">Save to Board</button>
+      </div>
+    </div>
+  </div>
+
   <div id="cleaning-modal" class="modal-backdrop" onclick="if(event.target===this) closeCleaningModal()">
     <div class="modal">
       <h3 id="cleaning-modal-title">Add Custom Chore</h3>
@@ -401,7 +458,7 @@
 
   <script src="/static/core.js?v=3"></script>
   <script src="/static/groceries.js?v=2"></script>
-  <script src="/static/chores.js?v=3"></script>
+  <script src="/static/chores.js?v=5"></script>
   <!-- Add / Edit Reward Modal -->
   <div id="reward-modal" class="modal-backdrop" onclick="if(event.target===this) closeRewardModal()">
     <div class="modal">

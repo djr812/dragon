@@ -501,6 +501,59 @@ def complete_ecalendar_task(payload: ECalendarCompleteRequest):
         raise HTTPException(status_code=502, detail=str(exc))
 
 
+class ECalendarTaskCreate(BaseModel):
+    title: str
+    description: str = ""
+    frequency: str = "daily"
+    stars: int = 1
+    member_id: Optional[str] = None
+    start_date: Optional[str] = None
+    task_mode: int = 0
+    routine_period: Optional[int] = None
+
+
+@app.post("/api/ecalendar/tasks", status_code=201)
+def create_ecalendar_task(payload: ECalendarTaskCreate):
+    if not payload.title.strip():
+        raise HTTPException(status_code=400, detail="Title is required")
+    try:
+        event_id = ecalendar.create_task(
+            title=payload.title,
+            description=payload.description,
+            frequency=payload.frequency,
+            stars=payload.stars,
+            member_id=payload.member_id,
+            start_date=payload.start_date,
+            task_mode=payload.task_mode,
+            routine_period=payload.routine_period,
+        )
+        return {"ok": True, "eventId": event_id}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.delete("/api/ecalendar/tasks/{event_id}")
+def delete_ecalendar_task(
+    event_id: str,
+    delete_method: int = 2,
+    task_mode: int = 0,
+    routine_source_event_id: Optional[str] = None,
+    routine_instance_date: Optional[str] = None,
+    version: int = 1,
+):
+    try:
+        return ecalendar.delete_task(
+            event_id,
+            delete_method=delete_method,
+            task_mode=task_mode,
+            routine_source_event_id=routine_source_event_id,
+            routine_instance_date=routine_instance_date,
+            version=version,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 # --- LIVE DRAGON TOUCH MEALS & RECIPES API ---
 @app.get("/api/meals/categories")
 def get_meal_categories():
