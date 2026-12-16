@@ -102,32 +102,61 @@ function _renderTodayChores(result) {
   const el = document.getElementById("today-chores-body");
   if (!el) return;
   if (result.status !== "fulfilled") {
-    el.innerHTML = `<p class="muted" style="margin:0">Couldn't load chores &amp; routines.</p>`;
+    el.innerHTML = `<p class="muted" style="margin:0">Couldn't load routines &amp; chores.</p>`;
     return;
   }
   const data = result.value || {};
   const tasks = data.tasks || data.items || [];
   if (!tasks.length) {
-    el.innerHTML = `<p class="muted" style="margin:0">No chores or routines scheduled for today.</p>`;
+    el.innerHTML = `<p class="muted" style="margin:0">No routines or chores scheduled for today.</p>`;
     return;
   }
-  const doneCount = tasks.filter(t => t.completed || t.isCompleted || t.completedStatus === 1).length;
-  const remaining = tasks.filter(t => !(t.completed || t.isCompleted || t.completedStatus === 1));
 
-  const summary = `<div style="font-size:0.9rem;margin-bottom:0.45rem"><strong>${doneCount} / ${tasks.length}</strong> completed</div>`;
-  if (!remaining.length) {
-    el.innerHTML = summary + `<p class="muted" style="margin:0">All caught up for today!</p>`;
-    return;
-  }
-  const preview = remaining.slice(0, 5).map(t => `
-    <div style="padding:0.3rem 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:0.88rem">
-      • ${_escToday(t.title || t.name || "Untitled")}
-    </div>
-  `).join("");
-  const more = remaining.length > 5
-    ? `<div class="muted" style="font-size:0.8rem;margin-top:0.35rem">+ ${remaining.length - 5} more remaining</div>`
-    : "";
-  el.innerHTML = summary + preview + more;
+  const isDone = t => Boolean(t.completed || t.isCompleted || t.completedStatus === 1);
+  const isRoutine = t => Number(t.taskMode) === 1 || t.isRoutine === true || Number(t.routinePeriod) > 0;
+  const periodMeta = {
+    1: { icon: "☀️", label: "Morning", order: 1 },
+    2: { icon: "🌤️", label: "Afternoon", order: 2 },
+    3: { icon: "🌙", label: "Evening", order: 3 },
+  };
+
+  const routines = tasks
+    .filter(isRoutine)
+    .sort((a, b) => (periodMeta[Number(a.routinePeriod)]?.order || 99) - (periodMeta[Number(b.routinePeriod)]?.order || 99));
+  const chores = tasks.filter(t => !isRoutine(t));
+
+  const renderGroup = (heading, list, showPeriod) => {
+    const doneCount = list.filter(isDone).length;
+    const remaining = list.filter(t => !isDone(t));
+    let body = "";
+    if (!list.length) {
+      body = `<div class="muted" style="font-size:0.84rem">None scheduled today.</div>`;
+    } else if (!remaining.length) {
+      body = `<div class="muted" style="font-size:0.84rem">All caught up!</div>`;
+    } else {
+      body = remaining.slice(0, 6).map(t => {
+        const meta = showPeriod ? periodMeta[Number(t.routinePeriod)] : null;
+        const prefix = meta ? `${meta.icon} ` : "• ";
+        return `<div style="padding:0.28rem 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:0.88rem">${prefix}${_escToday(t.title || t.name || "Untitled")}</div>`;
+      }).join("");
+      if (remaining.length > 6) {
+        body += `<div class="muted" style="font-size:0.8rem;margin-top:0.3rem">+ ${remaining.length - 6} more remaining</div>`;
+      }
+    }
+    return `
+      <div style="margin-bottom:0.85rem">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.3rem">
+          <strong style="font-size:0.9rem">${heading}</strong>
+          <span class="muted" style="font-size:0.8rem">${doneCount} / ${list.length} done</span>
+        </div>
+        ${body}
+      </div>
+    `;
+  };
+
+  el.innerHTML =
+    renderGroup("🔁 Routines", routines, true) +
+    renderGroup("✅ Chores", chores, false);
 }
 
 function _renderTodayMeals(result, today) {
