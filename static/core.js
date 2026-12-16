@@ -41,21 +41,21 @@ function showToast(text, showUndoBtn = false) {
 }
 
 function showTab(tab) {
-  document.getElementById("view-groceries").style.display = tab === "groceries" ? "block" : "none";
-  document.getElementById("view-chores").style.display = tab === "chores" ? "block" : "none";
-  document.getElementById("view-meals").style.display = tab === "meals" ? "block" : "none";
-  document.getElementById("tab-groceries").classList.toggle("active", tab === "groceries");
-  document.getElementById("tab-chores").classList.toggle("active", tab === "chores");
-  document.getElementById("tab-meals").classList.toggle("active", tab === "meals");
+  const tabs = ["groceries", "chores", "cleaning", "meals"];
+  for (const t of tabs) {
+    const view = document.getElementById(`view-${t}`);
+    const btn = document.getElementById(`tab-${t}`);
+    if (view) view.style.display = tab === t ? "block" : "none";
+    if (btn) btn.classList.toggle("active", tab === t);
+  }
 
   if (tab === "groceries") loadGroceries();
   if (tab === "chores") {
     loadECalendarChores();
     loadLocalChoreReports();
   }
-  if (tab === "meals") {
-    loadMealsTab();
-  }
+  if (tab === "cleaning") loadCleaningTasks();
+  if (tab === "meals") loadMealsTab();
 }
 
 async function logout() {
