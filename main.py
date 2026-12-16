@@ -209,6 +209,21 @@ class CleaningPushRequest(BaseModel):
     start_date: Optional[str] = None
 
 
+class RewardSaveRequest(BaseModel):
+    title: str
+    exchangeQuantity: int
+    memberIds: List[str]
+    description: str = ""
+    emoji: Optional[str] = None
+    isRepeatable: int = 1
+
+
+class StarGiveRequest(BaseModel):
+    memberIds: List[str]
+    starCount: int
+    remark: str = ""
+
+
 class ChoreCreate(BaseModel):
     title: str
     points: int = 10
@@ -660,6 +675,82 @@ def create_or_update_recipe(payload: RecipeSave):
 def remove_recipe(meal_recipe_id: str):
     try:
         return ecalendar.delete_recipe(meal_recipe_id)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+# --- LIVE DRAGON TOUCH REWARDS & STARS API ---
+@app.get("/api/rewards")
+def get_rewards():
+    try:
+        return ecalendar.fetch_rewards()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.post("/api/rewards", status_code=201)
+def create_reward(payload: RewardSaveRequest):
+    if not payload.title.strip():
+        raise HTTPException(status_code=400, detail="Reward title is required")
+    if not payload.memberIds:
+        raise HTTPException(status_code=400, detail="At least one family member is required")
+    try:
+        return ecalendar.add_reward(
+            title=payload.title,
+            exchange_quantity=payload.exchangeQuantity,
+            member_ids=payload.memberIds,
+            description=payload.description,
+            emoji=payload.emoji,
+            is_repeatable=payload.isRepeatable,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.put("/api/rewards/{reward_id}")
+def edit_reward(reward_id: str, payload: RewardSaveRequest):
+    if not payload.title.strip():
+        raise HTTPException(status_code=400, detail="Reward title is required")
+    if not payload.memberIds:
+        raise HTTPException(status_code=400, detail="At least one family member is required")
+    try:
+        return ecalendar.update_reward(
+            reward_id=reward_id,
+            title=payload.title,
+            exchange_quantity=payload.exchangeQuantity,
+            member_ids=payload.memberIds,
+            description=payload.description,
+            emoji=payload.emoji or "",
+            is_repeatable=payload.isRepeatable,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.post("/api/rewards/give")
+def give_member_stars(payload: StarGiveRequest):
+    if not payload.memberIds:
+        raise HTTPException(status_code=400, detail="At least one family member is required")
+    if payload.starCount == 0:
+        raise HTTPException(status_code=400, detail="starCount must be non-zero")
+    try:
+        return ecalendar.give_stars(
+            member_ids=payload.memberIds,
+            star_count=payload.starCount,
+            remark=payload.remark,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.get("/api/rewards/history/{member_id}")
+def get_star_history(member_id: str, page_size: int = 20, page_num: int = 1):
+    try:
+        return ecalendar.fetch_star_history(
+            member_id=member_id,
+            page_size=page_size,
+            page_num=page_num,
+        )
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc))
 

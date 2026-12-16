@@ -466,3 +466,136 @@ def delete_recipe(meal_recipe_id: str, delete_option: int = 0) -> Any:
     if body.get("code") != 200:
         raise RuntimeError(body.get("msg") or f"recipe delete error (code {body.get('code')})")
     return body.get("data")
+
+
+# --- REWARDS & LIVE STARS ---
+
+def fetch_rewards() -> List[Dict[str, Any]]:
+    payload = {
+        "deviceId": _get_device_id(),
+        "isFilterDinnerPlanCategory": 1,
+        "pageSize": 1000,
+        "pageNum": 1,
+        "isShowFinished": 1,
+        "sortField": "exchange_quantity",
+        "sortOrder": "asc",
+        "rewardType": -1,
+        "language": "en",
+        "userCalendarCategoryIds": _get_category_ids(),
+    }
+    with httpx.Client(timeout=15) as client:
+        res = client.post(
+            f"{API_BASE}/app/user/reward/category/listLite",
+            headers=_get_headers(),
+            json=payload,
+        )
+        res.raise_for_status()
+        body = res.json()
+
+    if body.get("code") != 200:
+        raise RuntimeError(body.get("msg") or f"reward/listLite error (code {body.get('code')})")
+    return body.get("data") or []
+
+
+def add_reward(
+    title: str,
+    exchange_quantity: int,
+    member_ids: List[str],
+    description: str = "",
+    emoji: Optional[str] = None,
+    is_repeatable: int = 1,
+) -> Any:
+    payload = {
+        "title": title.strip(),
+        "isRepeatable": int(is_repeatable),
+        "description": description.strip(),
+        "emoji": emoji,
+        "userCalendarCategoryIds": [str(m) for m in member_ids],
+        "exchangeQuantity": str(max(1, int(exchange_quantity))),
+        "rewardType": 0,
+    }
+    with httpx.Client(timeout=15) as client:
+        res = client.post(
+            f"{API_BASE}/app/user/reward/add",
+            headers=_get_headers(),
+            json=payload,
+        )
+        res.raise_for_status()
+        body = res.json()
+
+    if body.get("code") != 200:
+        raise RuntimeError(body.get("msg") or f"reward/add error (code {body.get('code')})")
+    return body.get("data")
+
+
+def update_reward(
+    reward_id: str,
+    title: str,
+    exchange_quantity: int,
+    member_ids: List[str],
+    description: str = "",
+    emoji: str = "",
+    is_repeatable: int = 1,
+) -> Any:
+    payload = {
+        "id": str(reward_id),
+        "title": title.strip(),
+        "isRepeatable": int(is_repeatable),
+        "description": description.strip(),
+        "emoji": emoji or "",
+        "userCalendarCategoryIds": [str(m) for m in member_ids],
+        "exchangeQuantity": str(max(1, int(exchange_quantity))),
+        "rewardType": 0,
+    }
+    with httpx.Client(timeout=15) as client:
+        res = client.put(
+            f"{API_BASE}/app/user/reward/update",
+            headers=_get_headers(),
+            json=payload,
+        )
+        res.raise_for_status()
+        body = res.json()
+
+    if body.get("code") != 200:
+        raise RuntimeError(body.get("msg") or f"reward/update error (code {body.get('code')})")
+    return body.get("data")
+
+
+def give_stars(member_ids: List[str], star_count: int, remark: str = "") -> Any:
+    payload = {
+        "userCalendarTypeIds": [str(m) for m in member_ids],
+        "starCount": int(star_count),
+        "remark": remark.strip(),
+    }
+    with httpx.Client(timeout=15) as client:
+        res = client.post(
+            f"{API_BASE}/app/user/reward/give",
+            headers=_get_headers(),
+            json=payload,
+        )
+        res.raise_for_status()
+        body = res.json()
+
+    if body.get("code") != 200:
+        raise RuntimeError(body.get("msg") or f"reward/give error (code {body.get('code')})")
+    return body.get("data")
+
+
+def fetch_star_history(member_id: str, page_size: int = 20, page_num: int = 1) -> Dict[str, Any]:
+    params = {"pageSize": int(page_size), "pageNum": int(page_num)}
+    payload = {"userCalendarCategoryId": str(member_id)}
+    with httpx.Client(timeout=15) as client:
+        res = client.post(
+            f"{API_BASE}/app/user/starRecord/page",
+            headers=_get_headers(),
+            params=params,
+            json=payload,
+        )
+        res.raise_for_status()
+        body = res.json()
+
+    if isinstance(body, dict) and "rows" in body:
+        return body
+    if body.get("code") != 200:
+        raise RuntimeError(body.get("msg") or f"starRecord/page error (code {body.get('code')})")
+    return body.get("data") or {"total": 0, "rows": []}
