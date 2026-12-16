@@ -155,8 +155,11 @@
       <div class="card">
         <div class="card-header">
           <h3>Rewards <span id="rewards-count" class="count-pill">0</span></h3>
-          <div id="rewards-member-chips" class="chip-row" style="margin:0"></div>
+          <div class="header-actions">
+            <button id="rewards-redeemed-btn" class="secondary small" style="display:none" onclick="toggleShowRedeemed()">Show Redeemed (0)</button>
+          </div>
         </div>
+        <div id="rewards-member-chips" class="chip-row" style="margin-bottom:0.75rem"></div>
         <div id="rewards-list">
           <p class="muted">Loading rewards...</p>
         </div>
@@ -483,7 +486,7 @@
   </div>
 
   <script src="/static/cleaning.js?v=4"></script>
-  <script src="/static/rewards.js?v=5"></script>
+  <script src="/static/rewards.js?v=6"></script>
   <script src="/static/meals.js?v=2"></script>
   <script>
     populateSelects();

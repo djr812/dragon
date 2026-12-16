@@ -1,5 +1,6 @@
 let rewardsData = [];
 let selectedRewardMember = "All";
+let showRedeemedRewards = false;
 
 async function loadRewardsTab() {
   const errBox = document.getElementById("rewards-error");
@@ -35,6 +36,11 @@ function populateRewardMemberSelect() {
 
 function setRewardMemberFilter(memberId) {
   selectedRewardMember = memberId;
+  renderRewardsList();
+}
+
+function toggleShowRedeemed() {
+  showRedeemedRewards = !showRedeemedRewards;
   renderRewardsList();
 }
 
@@ -95,18 +101,35 @@ function renderRewardsList() {
     }
   }
 
-  document.getElementById("rewards-count").textContent = String(flat.length);
+  const redeemedCount = flat.filter(r => Number(r.isExchanged || 0) === 1).length;
+  const visible = showRedeemedRewards
+    ? flat
+    : flat.filter(r => Number(r.isExchanged || 0) !== 1);
+
+  const toggleBtn = document.getElementById("rewards-redeemed-btn");
+  if (toggleBtn) {
+    toggleBtn.textContent = showRedeemedRewards
+      ? `Hide Redeemed (${redeemedCount})`
+      : `Show Redeemed (${redeemedCount})`;
+    toggleBtn.style.display = redeemedCount > 0 ? "inline-block" : "none";
+  }
+
+  document.getElementById("rewards-count").textContent = String(visible.length);
   const listEl = document.getElementById("rewards-list");
 
-  if (flat.length === 0) {
-    listEl.innerHTML = `<p class="muted">No rewards yet. Tap "+ Add Reward" to create one.</p>`;
+  if (visible.length === 0) {
+    listEl.innerHTML = `<p class="muted">${
+      redeemedCount > 0
+        ? 'All rewards here are redeemed. Tap "Show Redeemed" to view them.'
+        : 'No rewards yet. Tap "+ Add Reward" to create one.'
+    }</p>`;
     return;
   }
 
   // Sort active rewards above redeemed rewards
-  flat.sort((a, b) => Number(a.isExchanged || 0) - Number(b.isExchanged || 0));
+  visible.sort((a, b) => Number(a.isExchanged || 0) - Number(b.isExchanged || 0));
 
-  listEl.innerHTML = `<ul>` + flat.map(r => {
+  listEl.innerHTML = `<ul>` + visible.map(r => {
     const isRedeemed = Number(r.isExchanged || 0) === 1;
     const cost = Math.max(1, Number(r.exchangeQuantity || 1));
     const pct = Math.min(100, Math.round((r.memberStars / cost) * 100));
