@@ -778,7 +778,7 @@ def get_calendar_events(start_date: Optional[str] = None, end_date: Optional[str
     try:
         return ecalendar.fetch_calendar_events(start_date=start_date, end_date=end_date)
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @app.get("/api/rewards")

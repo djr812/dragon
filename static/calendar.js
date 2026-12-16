@@ -172,3 +172,188 @@ function renderCalendarBanners() {
     loadCalendarBanner(false);
   });
 })();
+
+
+// =========================================================================
+// Dedicated Calendar Tab (Day / 7-Day / 30-Day Agenda View)
+// =========================================================================
+let calTabMode = "week"; // "day" | "week" | "month"
+let calTabOffsetDays = 0;
+let calTabMemberFilter = "All";
+let calTabEvents = [];
+
+function _calWindowRange() {
+  const start = _localIsoDate(calTabOffsetDays);
+  const span = calTabMode === "day" ? 0 : calTabMode === "week" ? 6 : 29;
+  const end = _localIsoDate(calTabOffsetDays + span);
+  return { start, end, span };
+}
+
+function _formatFullDayHeader(isoDate) {
+  const today = _localIsoDate(0);
+  const tomorrow = _localIsoDate(1);
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  const label = dt.toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "short" });
+  if (isoDate === today) return `Today · ${label}`;
+  if (isoDate === tomorrow) return `Tomorrow · ${label}`;
+  return label;
+}
+
+function setCalendarRangeMode(mode) {
+  calTabMode = mode;
+  loadCalendarTab(true);
+}
+
+function shiftCalendarDate(direction) {
+  const step = calTabMode === "day" ? 1 : calTabMode === "week" ? 7 : 30;
+  calTabOffsetDays += direction * step;
+  loadCalendarTab(true);
+}
+
+function resetCalendarDate() {
+  calTabOffsetDays = 0;
+  loadCalendarTab(true);
+}
+
+function setCalendarMemberFilter(memberId) {
+  calTabMemberFilter = memberId;
+  renderCalendarTab();
+}
+
+async function loadCalendarTab(force = false) {
+  const listEl = document.getElementById("cal-agenda-list");
+  const errEl = document.getElementById("cal-error");
+  const rangeEl = document.getElementById("cal-range-label");
+  if (!listEl) return;
+
+  const { start, end } = _calWindowRange();
+  rangeEl.textContent = start === end
+    ? _formatFullDayHeader(start)
+    : `${_formatShortDate(start)} – ${_formatShortDate(end)}`;
+
+  errEl.style.display = "none";
+  listEl.innerHTML = `<p class="muted" style="padding:0.5rem 0">Syncing calendar with Dragon Touch...</p>`;
+
+  try {
+    const fetchEnd = calTabMode === "day" ? _localIsoDate(calTabOffsetDays + 7) : end;
+    const res = await fetch(
+      `/api/calendar/events?start_date=${encodeURIComponent(start)}&end_date=${encodeURIComponent(fetchEnd)}`,
+      { cache: "no-store" }
+    );
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Failed to load calendar events");
+    const allEvents = data.events || [];
+    calTabEvents = calTabMode === "day" ? allEvents.filter(ev => ev.date === start) : allEvents;
+    renderCalendarTab();
+  } catch (err) {
+    errEl.textContent = `Calendar sync error: ${err.message}`;
+    errEl.style.display = "block";
+    listEl.innerHTML = "";
+  }
+}
+
+function renderCalendarTab() {
+  const modeEl = document.getElementById("cal-mode-chips");
+  const memberEl = document.getElementById("cal-member-chips");
+  const summaryEl = document.getElementById("cal-summary");
+  const listEl = document.getElementById("cal-agenda-list");
+  if (!listEl) return;
+
+  // 1. Range mode chips
+  const modes = [
+    { key: "day", label: "Day" },
+    { key: "week", label: "7 Days" },
+    { key: "month", label: "30 Days" },
+  ];
+  modeEl.innerHTML = modes.map(m =>
+    `<button type="button" class="chip ${calTabMode === m.key ? "active" : ""}" onclick="setCalendarRangeMode('${m.key}')">${m.label}</button>`
+  ).join("");
+
+  // 2. Collect unique members across loaded events
+  const memberMap = new Map();
+  calTabEvents.forEach(ev => {
+    (ev.members || []).forEach(m => {
+      if (m && m.id && !memberMap.has(m.id)) {
+        memberMap.set(m.id, m);
+      }
+    });
+  });
+  const members = Array.from(memberMap.values());
+  if (calTabMemberFilter !== "All" && !memberMap.has(calTabMemberFilter)) {
+    calTabMemberFilter = "All";
+  }
+
+  memberEl.innerHTML = [
+    `<button type="button" class="chip ${calTabMemberFilter === "All" ? "active" : ""}" onclick="setCalendarMemberFilter('All')">All (${calTabEvents.length})</button>`,
+    ...members.map(m => {
+      const count = calTabEvents.filter(ev => (ev.members || []).some(em => em.id === m.id)).length;
+      return `
+        <button type="button" class="chip ${calTabMemberFilter === m.id ? "active" : ""}" onclick="setCalendarMemberFilter('${_escCal(m.id)}')">
+          <span class="member-dot" style="background:${_escCal(m.color)}"></span>
+          ${_escCal(m.name)} (${count})
+        </button>
+      `;
+    }),
+  ].join("");
+
+  // 3. Filter events
+  const visible = calTabMemberFilter === "All"
+    ? calTabEvents
+    : calTabEvents.filter(ev => (ev.members || []).some(m => m.id === calTabMemberFilter));
+
+  summaryEl.textContent = visible.length === 1
+    ? "1 appointment scheduled"
+    : `${visible.length} appointments scheduled`;
+
+  if (visible.length === 0) {
+    listEl.innerHTML = `<p class="muted" style="padding:0.75rem 0">No appointments scheduled for this period.</p>`;
+    return;
+  }
+
+  // 4. Group by date
+  const byDate = new Map();
+  visible.forEach(ev => {
+    const dKey = ev.date || "Undated";
+    if (!byDate.has(dKey)) byDate.set(dKey, []);
+    byDate.get(dKey).push(ev);
+  });
+
+  const sortedDates = Array.from(byDate.keys()).sort();
+  const today = _localIsoDate(0);
+
+  listEl.innerHTML = sortedDates.map(dKey => {
+    const dayEvents = byDate.get(dKey);
+    const isToday = dKey === today;
+    const rows = dayEvents.map(ev => {
+      const primaryColor = (ev.members && ev.members[0] && ev.members[0].color) || "#38bdf8";
+      const memberBadges = (ev.members || []).map(m =>
+        `<span class="badge" style="border-left:3px solid ${_escCal(m.color)}">${_escCal(m.name)}</span>`
+      ).join(" ");
+      const timeLabel = ev.timeLabel || (ev.isAllDay ? "All day" : "");
+      const desc = ev.description ? `<div class="muted" style="font-size:0.82rem;margin-top:0.2rem">${_escCal(ev.description)}</div>` : "";
+      const loc = ev.location ? `<div class="muted" style="font-size:0.8rem;margin-top:0.15rem">📍 ${_escCal(ev.location)}</div>` : "";
+
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;padding:0.6rem 0.75rem;margin-bottom:0.45rem;border-radius:8px;background:rgba(148,163,184,0.08);border-left:4px solid ${_escCal(primaryColor)}">
+          <div style="min-width:0">
+            <div style="font-weight:600;font-size:0.95rem">${_escCal(ev.title)}</div>
+            ${timeLabel ? `<div class="muted" style="font-size:0.82rem;margin-top:0.15rem">🕒 ${_escCal(timeLabel)}</div>` : ""}
+            ${desc}
+            ${loc}
+          </div>
+          <div style="display:flex;gap:0.3rem;flex-wrap:wrap;flex-shrink:0">${memberBadges}</div>
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <div style="margin-bottom:1rem">
+        <div style="font-weight:700;font-size:0.9rem;padding:0.35rem 0;margin-bottom:0.45rem;border-bottom:1px solid rgba(148,163,184,0.2);${isToday ? "color:#38bdf8;" : ""}">
+          ${_escCal(_formatFullDayHeader(dKey))}
+        </div>
+        ${rows}
+      </div>
+    `;
+  }).join("");
+}

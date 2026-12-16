@@ -13,6 +13,7 @@
     <strong>Dragon Hub</strong>
     <nav>
       <button id="tab-groceries" class="active" onclick="showTab('groceries')">Groceries</button>
+      <button id="tab-calendar" onclick="showTab('calendar')">Calendar</button>
       <button id="tab-chores" onclick="showTab('chores')">Chores &amp; Targets</button>
       <button id="tab-cleaning" onclick="showTab('cleaning')">Cleaning</button>
       <button id="tab-meals" onclick="showTab('meals')">Meals</button>
@@ -65,6 +66,30 @@
           </div>
         </div>
         <ul id="regulars-list"></ul>
+      </div>
+    </section>
+
+    <section id="view-calendar" style="display:none">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 style="margin:0">📅 Dragon Touch Calendar</h3>
+            <div id="cal-range-label" class="muted" style="font-size:0.85rem;margin-top:0.2rem">Loading...</div>
+          </div>
+          <div class="header-actions" style="display:flex;gap:0.35rem;flex-wrap:wrap">
+            <button type="button" class="secondary small" onclick="shiftCalendarDate(-1)">◀</button>
+            <button type="button" class="secondary small" onclick="resetCalendarDate()">Today</button>
+            <button type="button" class="secondary small" onclick="shiftCalendarDate(1)">▶</button>
+            <button type="button" class="secondary small" title="Refresh" onclick="loadCalendarTab(true)">↻</button>
+          </div>
+        </div>
+
+        <div id="cal-mode-chips" class="chips" style="margin-bottom:0.5rem"></div>
+        <div id="cal-member-chips" class="chips" style="margin-bottom:0.65rem"></div>
+        <div id="cal-error" class="error-box" style="display:none;margin-bottom:0.65rem"></div>
+        <div id="cal-summary" class="muted" style="font-size:0.85rem;margin-bottom:0.5rem"></div>
+
+        <div id="cal-agenda-list"></div>
       </div>
     </section>
 
@@ -456,7 +481,7 @@
     <button id="undo-toast-btn" type="button" class="primary small" onclick="undoLastCheck()">Undo</button>
   </div>
 
-  <script src="/static/core.js?v=3"></script>
+  <script src="/static/core.js?v=10"></script>
   <script src="/static/groceries.js?v=2"></script>
   <script src="/static/chores.js?v=6"></script>
   <!-- Add / Edit Reward Modal -->
@@ -547,7 +572,7 @@
   <script src="/static/cleaning.js?v=5"></script>
   <script src="/static/rewards.js?v=6"></script>
   <script src="/static/meals.js?v=2"></script>
-  <script src="/static/calendar.js?v=2"></script>
+  <script src="/static/calendar.js?v=12"></script>
   <script>
     populateSelects();
     loadGroceries();
