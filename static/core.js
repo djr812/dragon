@@ -49,7 +49,7 @@ function showTab(tab) {
     if (btn) btn.classList.toggle("active", tab === t);
   }
 
-  if (tab === "today" && typeof loadTodayTab === "function") loadTodayTab();
+  if (tab === "today" && typeof loadTodayTab === "function") loadTodayTab(true);
   if (tab === "groceries") loadGroceries();
   if (tab === "calendar" && typeof loadCalendarTab === "function") loadCalendarTab();
   if (tab === "chores") {
